@@ -417,6 +417,8 @@ a.nav-btn { text-decoration: none; display: inline-flex; align-items: center; ga
 /* MULTI-BAB NAVIGATOR, AUTO-SAVE PILL & PREVIEW OPTIONS (v2.7.0) */
 .btn.emerald { background: #059669; border-color: #059669; color: #FFFFFF; }
 .btn.emerald:hover:not(:disabled) { background: #047857; border-color: #047857; }
+.btn.email-btn { background: #0284C7; border-color: #0284C7; color: #FFFFFF; }
+.btn.email-btn:hover:not(:disabled) { background: #0369A1; border-color: #0369A1; }
 .chapter-bar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
   padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--surface);

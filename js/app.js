@@ -1159,13 +1159,12 @@
     ov.innerHTML =
       '<div class="dialog doc-preview-dlg">' +
         '<div class="preview-toolbar">' +
-          '<div><b>Pratinjau Dokumen Ilmiah (Output Akhir)</b><div style="font-size:11.5px;color:#CBD5E1">Format otomatis mengikuti Template Aktif · siap unduh Word (.DOCX), PDF, atau Google Docs</div></div>' +
+          '<div><b>Pratinjau Dokumen Ilmiah (Output Akhir)</b><div style="font-size:11.5px;color:#CBD5E1">Format otomatis mengikuti Template Aktif · siap unduh Word (.DOCX), PDF, atau kirim Email</div></div>' +
           '<div class="row">' +
             '<button class="btn sm emerald" type="button" data-prev-docx>Unduh .DOCX</button>' +
             '<button class="btn sm primary" type="button" data-prev-print>Cetak / PDF</button>' +
+            '<button class="btn sm email-btn" type="button" data-prev-email>✉ Kirim Email</button>' +
             '<button class="btn sm" type="button" data-prev-copy style="background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.25);color:#fff">Salin</button>' +
-            '<button class="btn sm" type="button" data-prev-docs style="background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.25);color:#fff">Ekspor Docs</button>' +
-            '<a class="btn sm emerald" data-prev-open-doc href="#" target="_blank" rel="noopener" hidden>Buka Docs ↗</a>' +
             '<button class="btn sm" type="button" data-close style="background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.25);color:#fff" aria-label="Tutup">✕</button>' +
           '</div>' +
         '</div>' +
@@ -1271,37 +1270,156 @@
       var plain = (paperEl && paperEl.innerText) || docText;
       navigator.clipboard.writeText(plain).then(function () { toast('Seluruh naskah & bagian terpilih disalin.', 'ok'); });
     };
-    ov.querySelector('[data-prev-docs]').onclick = function () {
-      if (API.isDemoMode()) {
-        toast('Di versi Live, tombol ini langsung membuat Google Docs utuh + Daftar Pustaka. Di Mode Demo Anda sudah bisa klik Unduh .DOCX atau Cetak/PDF!', 'ok');
-        return;
+    function uint8ToBase64(bytes) {
+      var chunks = [];
+      for (var i = 0; i < bytes.length; i += 0x8000) {
+        chunks.push(String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)));
       }
-      var btn = this;
-      var labMd = (optsState.includeLab && STATE.lastLabResult && window.MathLab)
-        ? MathLab.toMarkdownTable(STATE.lastLabResult, labTitleVal) : '';
-      A.runBusy(btn, async function () {
-        var r = await API.call('docs.ekspor', {
-          docId: $('wsDocUrl').value.trim(),
-          content: docText,
-          title: ($('inTopic') && $('inTopic').value.trim()) || 'Draf Karya Ilmiah',
+      return btoa(chunks.join(''));
+    }
+
+    function openEmailModal() {
+      var isDemo = API.isDemoMode();
+      var titleVal = ($('inTopic') && $('inTopic').value.trim()) || 'Draf Karya Ilmiah';
+      var savedTo = '';
+      try { savedTo = localStorage.getItem('acw:last_email_to') || ''; } catch (e) { }
+      var defaultTo = isDemo ? 'pembimbing@kampus.ac.id' : (savedTo || (STATE.me && STATE.me.email) || '');
+      var defaultSubj = '[Draf Bimbingan] ' + titleVal;
+      var defaultMsg =
+        'Yth. Bapak/Ibu Dosen Pembimbing,\n\n' +
+        'Berikut saya kirimkan draf naskah ilmiah terbaru (' + st.nama + ', sitasi ' + gaya + ') beserta hasil analisis untuk mohon koreksi dan arahan.\n\n' +
+        'Terima kasih atas bimbingannya.';
+      var excerptRaw = ((paperEl && paperEl.innerText) || docText || '').trim();
+
+      var emOv = document.createElement('div');
+      emOv.className = 'overlay email-dlg-ov';
+      emOv.style.zIndex = '120';
+      emOv.setAttribute('role', 'dialog');
+      emOv.setAttribute('aria-modal', 'true');
+      emOv.innerHTML =
+        '<div class="dialog" style="width:min(540px,100%)">' +
+          '<div class="row" style="justify-content:space-between;align-items:flex-start">' +
+            '<div><h3 style="margin:0;font-size:16px;color:var(--navy)">✉ Kirim Dokumen via Email</h3>' +
+            '<div style="font-size:12px;color:var(--muted);margin-top:2px">Kirim draf bimbingan ke Dosen Pembimbing, rekan tim, atau email Anda</div></div>' +
+            '<button class="btn sm" type="button" data-em-close aria-label="Tutup">✕</button>' +
+          '</div>' +
+          (isDemo
+            ? '<div style="padding:9px 11px;border-radius:8px;background:var(--amber-soft);border:1px solid var(--amber-line);font-size:12px;color:var(--ink-2)"><b>Mode Demo (Hybrid Aman):</b> Kirim langsung dengan lampiran otomatis via server aktif di versi Live (login tim). Di Mode Demo, klik <b>Buka di Gmail</b> di bawah — subjek, pesan, &amp; file <code>.DOCX</code> siap lampir langsung disiapkan!</div>'
+            : '<div style="padding:9px 11px;border-radius:8px;background:var(--ok-soft);border:1px solid var(--ok-line);font-size:12px;color:var(--ink-2)"><b>Mode Live (MailApp):</b> Klik <b>Kirim Langsung</b> untuk mengirim email resmi beserta <b>lampiran .DOCX otomatis</b> (batas aman 10 email/hari per akun).</div>') +
+          '<div class="field"><label for="emTo">Email Tujuan (bisa 1–3 alamat, pisahkan koma)</label>' +
+            '<input class="input" id="emTo" type="email" multiple value="' + esc(defaultTo) + '" placeholder="pembimbing@kampus.ac.id"></div>' +
+          '<div class="field"><label for="emSubj">Subjek Email</label>' +
+            '<input class="input" id="emSubj" value="' + esc(defaultSubj) + '"></div>' +
+          '<div class="field"><label for="emMsg">Catatan Pengantar</label>' +
+            '<textarea class="textarea" id="emMsg" rows="4">' + esc(defaultMsg) + '</textarea></div>' +
+          '<div style="display:grid;gap:6px;font-size:12.5px">' +
+            '<label class="preview-chk"><input type="checkbox" id="emAttachDocx" checked> Lampirkan file Word (.DOCX) lengkap dengan rumus kimia, tabel &amp; grafik</label>' +
+            '<label class="preview-chk"><input type="checkbox" id="emIncludeExcerpt" checked> Sertakan ringkasan isi naskah di badan email</label>' +
+          '</div>' +
+          '<div id="emStatusMsg" style="font-size:12px" hidden></div>' +
+          '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:4px">' +
+            (isDemo
+              ? '<button class="btn sm" type="button" id="btnEmailMailto">Aplikasi Email (mailto:)</button>' +
+                '<button class="btn sm emerald" type="button" id="btnEmailGmail">Buka di Gmail (+ Siapkan .DOCX)</button>'
+              : '<button class="btn sm" type="button" id="btnEmailGmail">Buka di Gmail</button>' +
+                '<button class="btn sm emerald" type="button" id="btnEmailSendLive">Kirim Langsung (+ Lampiran .DOCX)</button>') +
+          '</div>' +
+        '</div>';
+
+      function closeEm() {
+        document.removeEventListener('keydown', onEmEsc);
+        if (emOv.parentNode) emOv.parentNode.removeChild(emOv);
+      }
+      function onEmEsc(ev) { if (ev.key === 'Escape') { ev.stopPropagation(); closeEm(); } }
+      document.addEventListener('keydown', onEmEsc);
+      emOv.onclick = function (ev) { if (ev.target === emOv || ev.target.closest('[data-em-close]')) closeEm(); };
+
+      function buildDocxPayload() {
+        return {
+          docText: docText,
+          aiDraft: STATE.lastOutput || '',
           includeAi: optsState.includeAi,
-          aiDraft: optsState.includeAi ? (STATE.lastOutput || '') : '',
           includeLab: optsState.includeLab,
-          labMarkdown: labMd,
           includeBib: optsState.includeBib,
-          bibStyle: gaya,
+          labTitle: labTitleVal,
+          labCond: labCondVal,
+          labResult: STATE.lastLabResult,
+          labAnalysisText: labNotePlain,
+          svgEl: svgEl,
+          pustaka: STATE.pustaka,
           template: tpl
-        });
-        if (!r.success) { toast(r.message, 'bad'); return; }
-        var docUrl = (r.data && r.data.url) || '';
-        $('wsDocUrl').value = docUrl || (r.data && r.data.docId) || '';
-        setLastDocLink(docUrl);
-        var openBtn = ov.querySelector('[data-prev-open-doc]');
-        if (openBtn && docUrl) { openBtn.href = docUrl; openBtn.hidden = false; }
-        saveLocalDraft();
-        toast(r.message, 'ok');
-      });
-    };
+        };
+      }
+
+      async function openCompose(mode) {
+        var to = emOv.querySelector('#emTo').value.trim();
+        var subj = emOv.querySelector('#emSubj').value.trim() || defaultSubj;
+        var msg = emOv.querySelector('#emMsg').value.trim();
+        var wantDocx = emOv.querySelector('#emAttachDocx').checked;
+        var wantEx = emOv.querySelector('#emIncludeExcerpt').checked;
+        var bodyTxt = msg + (wantEx ? ('\n\n--- RINGKASAN NASKAH ---\n' + excerptRaw.slice(0, 1400)) : '');
+        if (wantDocx && window.DocxExport) {
+          await DocxExport.downloadDocx(buildDocxPayload(), titleVal);
+          bodyTxt += '\n\n(Catatan: Silakan lampirkan file .DOCX yang baru terunduh ke email ini.)';
+        }
+        var url = mode === 'mailto'
+          ? ('mailto:' + encodeURIComponent(to) + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(bodyTxt))
+          : ('https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(to) + '&su=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(bodyTxt));
+        window.open(url, '_blank', 'noopener');
+        toast(wantDocx ? 'File .DOCX diunduh & jendela email dibuka dengan isi terisi otomatis!' : 'Jendela email dibuka dengan subjek & pesan terisi otomatis!', 'ok');
+      }
+
+      var btnGm = emOv.querySelector('#btnEmailGmail');
+      if (btnGm) btnGm.onclick = function () { openCompose('gmail'); };
+      var btnMt = emOv.querySelector('#btnEmailMailto');
+      if (btnMt) btnMt.onclick = function () { openCompose('mailto'); };
+
+      var btnLive = emOv.querySelector('#btnEmailSendLive');
+      if (btnLive) {
+        btnLive.onclick = function () {
+          var to = emOv.querySelector('#emTo').value.trim();
+          var subj = emOv.querySelector('#emSubj').value.trim();
+          var msg = emOv.querySelector('#emMsg').value.trim();
+          var wantDocx = emOv.querySelector('#emAttachDocx').checked;
+          var wantEx = emOv.querySelector('#emIncludeExcerpt').checked;
+          if (!to) { toast('Masukkan alamat email tujuan terlebih dahulu.', 'warn'); return; }
+          var statEl = emOv.querySelector('#emStatusMsg');
+          A.runBusy(btnLive, async function () {
+            var docxBase64 = '', filename = '';
+            if (wantDocx && window.DocxExport) {
+              var dxOpts = buildDocxPayload();
+              if (dxOpts.includeLab && dxOpts.svgEl) dxOpts.chartPng = await DocxExport.svgToPngBytes(dxOpts.svgEl);
+              var bytes = DocxExport.buildDocxBytes(dxOpts);
+              docxBase64 = uint8ToBase64(bytes);
+              filename = (titleVal.replace(/[^A-Za-z0-9_\-\s]/g, '').trim().replace(/\s+/g, '_').slice(0, 60) || 'Naskah_Ilmiah') + '.docx';
+            }
+            var r = await API.call('docs.email', {
+              to: to,
+              subject: subj,
+              message: msg,
+              excerpt: wantEx ? excerptRaw.slice(0, 4000) : '',
+              filename: filename,
+              docxBase64: docxBase64
+            }, { reqId: 'mail_' + Date.now() });
+            if (!r.success) {
+              if (statEl) {
+                statEl.hidden = false;
+                statEl.style.color = 'var(--bad)';
+                statEl.textContent = r.message || 'Gagal mengirim email.';
+              }
+              toast(r.message || 'Gagal mengirim email.', 'bad');
+              return;
+            }
+            try { localStorage.setItem('acw:last_email_to', to); } catch (e) { }
+            toast(r.message, 'ok');
+            closeEm();
+          });
+        };
+      }
+      document.body.appendChild(emOv);
+    }
+
+    ov.querySelector('[data-prev-email]').onclick = openEmailModal;
     document.body.appendChild(ov);
   }
   A.openDocPreview = openDocPreview;
