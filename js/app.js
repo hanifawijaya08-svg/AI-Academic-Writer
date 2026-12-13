@@ -109,10 +109,10 @@
       { ID_Template: 'TPL-001', Nama_Template: 'Pedoman Skripsi Sains / Kimia (Standar)', Rumpun_Ilmu: 'Sains/Kimia-Lab', Gaya_Sitasi: 'ACS', Font: 'Times New Roman', Ukuran_Font: '12', Spasi: '1.5', Margin_Cm: '4-3-4-3', Batas_Abstrak_Kata: '250', Aktif: 'Ya', Profil_Aturan_JSON: '{"nama_template":"Pedoman Skripsi Kimia","aturan_sitasi":{"gaya":"ACS","min_jumlah_referensi":20}}' }
     ];
     var demoAi = STATE.ai.length ? STATE.ai : [
-      { id: 'AI-001', penyedia: 'Google Gemini', model: 'gemini-flash-latest', urutan: 1, aktif: true, jenis: 'gemini', preset: 'gemini', punyaKunci: true, sumberKunci: 'Tim', kunci: 'AIza••••••8xQ', hariIni: 12, berhasil: 12, gagal: 0, rataMs: 780, kunciUrl: 'https://aistudio.google.com/apikey' },
-      { id: 'AI-002', penyedia: 'Groq', model: 'llama-3.3-70b-versatile', urutan: 2, aktif: true, jenis: 'openai', preset: 'groq', punyaKunci: true, sumberKunci: 'Pribadi', kunci: 'gsk_••••••4kM', hariIni: 4, berhasil: 4, gagal: 0, rataMs: 490, kunciUrl: 'https://console.groq.com/keys' },
-      { id: 'AI-003', penyedia: 'OpenRouter', model: 'openrouter/free', modelTim: 'openrouter/free', urutan: 3, aktif: true, jenis: 'openai', preset: 'openrouter', punyaKunci: false, punyaKunciPribadi: false, sumberKunci: '', kunci: '', oauthUrl: 'https://openrouter.ai/auth', oauthVia: '', oauthInfo: {}, hariIni: 0, berhasil: 0, gagal: 0, rataMs: 0, kunciUrl: 'https://openrouter.ai/settings/keys' },
-      { id: 'AI-004', penyedia: 'Mistral', model: 'mistral-small-latest', urutan: 4, aktif: false, jenis: 'openai', preset: 'mistral', punyaKunci: false, sumberKunci: '', kunci: '', hariIni: 0, berhasil: 0, gagal: 0, rataMs: 0, kunciUrl: 'https://console.mistral.ai/api-keys' }
+      { id: 'AI-001', penyedia: 'Google Gemini', model: 'gemini-flash-latest', modelTim: 'gemini-flash-latest', endpoint: 'https://generativelanguage.googleapis.com/v1beta', batas: 'Free Tier AI Studio (PDF & spektrum)', urutan: 1, aktif: true, jenis: 'gemini', preset: 'gemini', punyaKunci: true, sumberKunci: 'Tim', kunci: 'AIza••••••8xQ', hariIni: 12, berhasil: 12, gagal: 0, rataMs: 780, kunciUrl: 'https://aistudio.google.com/apikey' },
+      { id: 'AI-002', penyedia: 'Groq', model: 'llama-3.3-70b-versatile', modelTim: 'llama-3.3-70b-versatile', endpoint: 'https://api.groq.com/openai/v1', batas: 'Cepat untuk parafrase & drafting', urutan: 2, aktif: true, jenis: 'openai', preset: 'groq', punyaKunci: true, sumberKunci: 'Pribadi', kunci: 'gsk_••••••4kM', hariIni: 4, berhasil: 4, gagal: 0, rataMs: 490, kunciUrl: 'https://console.groq.com/keys' },
+      { id: 'AI-003', penyedia: 'OpenRouter', model: 'openrouter/free', modelTim: 'openrouter/free', endpoint: 'https://openrouter.ai/api/v1', batas: 'Login Gmail 1-klik (OAuth PKCE)', urutan: 3, aktif: true, jenis: 'openai', preset: 'openrouter', punyaKunci: false, punyaKunciPribadi: false, sumberKunci: '', kunci: '', oauthUrl: 'https://openrouter.ai/auth', oauthVia: '', oauthInfo: {}, hariIni: 0, berhasil: 0, gagal: 0, rataMs: 0, kunciUrl: 'https://openrouter.ai/settings/keys' },
+      { id: 'AI-004', penyedia: 'Mistral', model: 'mistral-small-latest', modelTim: 'mistral-small-latest', endpoint: 'https://api.mistral.ai/v1', batas: 'Stabil untuk JSON & terjemahan', urutan: 4, aktif: false, jenis: 'openai', preset: 'mistral', punyaKunci: false, sumberKunci: '', kunci: '', hariIni: 0, berhasil: 0, gagal: 0, rataMs: 0, kunciUrl: 'https://console.mistral.ai/api-keys' }
     ];
     if (action === 'bootstrap') {
       return { success: true, ms: 12, data: {
@@ -147,6 +147,36 @@
       }
       STATE.ai = demoAi;
       return wrapSesudah({ success: true, ms: 45, message: d.nilai === '__HAPUS__' ? 'Mode Demo: Kunci pribadi diputus.' : 'Mode Demo: Kunci pribadi disimpan.' });
+    }
+    if (action === 'ai.simpan') {
+      if (d.urutanIds) {
+        STATE.ai = d.urutanIds.map(function (id, idx) { var x = demoAi.find(function (a) { return a.id === id; }); if (x) x.urutan = idx + 1; return x; }).filter(Boolean);
+        return wrapSesudah({ success: true, ms: 30, message: 'Mode Demo: Urutan prioritas disimpan.' });
+      }
+      if (d.id) {
+        var exAi = demoAi.find(function (x) { return x.id === d.id; });
+        if (exAi) {
+          if (d.hanyaModel) { exAi.model = d.model; exAi.modelTim = d.model; }
+          else {
+            exAi.penyedia = d.penyedia || exAi.penyedia;
+            exAi.jenis = d.jenis || exAi.jenis;
+            exAi.endpoint = d.endpoint || exAi.endpoint;
+            exAi.model = d.model || exAi.model;
+            exAi.modelTim = d.model || exAi.modelTim;
+            exAi.batas = d.batas !== undefined ? d.batas : exAi.batas;
+            exAi.aktif = d.aktif !== false && d.aktif !== 'Nonaktif';
+          }
+        }
+        STATE.ai = demoAi;
+        return wrapSesudah({ success: true, ms: 40, data: { id: d.id }, message: 'Mode Demo: Penyedia AI ' + (exAi ? exAi.penyedia : '') + ' diperbarui.' });
+      }
+      var newAi = { id: 'AI-00' + (demoAi.length + 1), penyedia: d.penyedia, model: d.model, modelTim: d.model, endpoint: d.endpoint, batas: d.batas || '', jenis: d.jenis || 'openai', preset: 'lain', urutan: demoAi.length + 1, aktif: d.aktif !== false, punyaKunci: false, sumberKunci: '', kunci: '', hariIni: 0, berhasil: 0, gagal: 0, rataMs: 0 };
+      demoAi.push(newAi); STATE.ai = demoAi;
+      return wrapSesudah({ success: true, ms: 45, data: { id: newAi.id }, message: 'Mode Demo: Penyedia AI ' + newAi.penyedia + ' ditambahkan.' });
+    }
+    if (action === 'ai.hapus') {
+      STATE.ai = demoAi.filter(function (x) { return x.id !== d.id; });
+      return wrapSesudah({ success: true, ms: 35, message: 'Mode Demo: Penyedia AI dihapus.' });
     }
     if (action === 'ai.uji') return { success: true, ms: 420, message: 'Mode Demo: koneksi simulasi berhasil (420 ms).' };
     if (action === 'coach.diagnosa') return { success: true, ms: 380, data: { diagnosa: { skor_kesehatan: 84, tahap_naskah: 'Revisi & Sitasi', ringkasan_2_kalimat: 'Struktur Bab 3 sudah rapi dengan notasi kimia tepat. Lengkapi merek instrumen UV-Vis dan sinkronkan Daftar Pustaka.', rekomendasi_aksi: [{ prioritas: 1, tingkat: 'Penting', masalah: 'Merek instrumen UV-Vis belum tertulis di Bab 3.', label_tombol: 'Audit Template', target_skill_id: 'TEMPLATE_ANALYZER' }, { prioritas: 2, tingkat: 'Penting', masalah: 'Periksa kesesuaian sitasi naskah terhadap 2 referensi Pustaka.', label_tombol: 'Audit Sitasi', target_skill_id: 'CITATION_AUDITOR' }] } } };

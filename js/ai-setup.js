@@ -128,6 +128,7 @@
           '</div>' +
           '<div class="row">' +
             (o.isAdmin ? '<label class="chk-row"><input type="checkbox" data-aktif="' + esc(p.id) + '" ' + (p.aktif ? 'checked' : '') + '> Aktif</label>' : '') +
+            (o.isAdmin ? '<button class="btn sm" data-edit="' + esc(p.id) + '" type="button">Edit</button>' : '') +
             '<button class="btn sm" data-uji="' + esc(p.id) + '" type="button">Uji Koneksi</button>' +
           '</div>' +
         '</div>' +
@@ -169,6 +170,98 @@
         '</div>' +
         '<div style="display:grid;gap:12px;margin-top:12px">' + list.map(kartu).join('') + '</div>' +
         (o.isAdmin ? '<div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-tambah type="button">+ Tambah Penyedia OpenAI-Compatible</button></div>' : '');
+    }
+
+    function bukaModalEdit(p) {
+      var isEdit = !!p;
+      var ov = document.createElement('div');
+      ov.className = 'overlay';
+      ov.setAttribute('role', 'dialog');
+      ov.setAttribute('aria-modal', 'true');
+      ov.innerHTML =
+        '<div class="dialog">' +
+          '<div class="card-head">' +
+            '<span class="card-title">' + (isEdit ? 'Edit Penyedia AI — ' + esc(p.penyedia) : 'Tambah Penyedia AI Baru') + '</span>' +
+            '<button class="btn sm" type="button" data-close aria-label="Tutup">✕</button>' +
+          '</div>' +
+          '<form data-form-ai style="display:grid;gap:11px">' +
+            '<div class="grid-2">' +
+              '<div class="field"><label>Nama Penyedia</label><input class="input" name="penyedia" required maxlength="80" value="' + esc(isEdit ? p.penyedia : '') + '" placeholder="mis. DeepSeek / OpenAI / Together AI"></div>' +
+              '<div class="field"><label>Jenis API</label>' +
+                '<select class="select" name="jenis">' +
+                  '<option value="openai"' + (!isEdit || p.jenis !== 'gemini' ? ' selected' : '') + '>OpenAI-Compatible (/chat/completions)</option>' +
+                  '<option value="gemini"' + (isEdit && p.jenis === 'gemini' ? ' selected' : '') + '>Google Gemini API (generateContent)</option>' +
+                '</select>' +
+              '</div>' +
+            '</div>' +
+            '<div class="field"><label>Endpoint Dasar (wajib diawali https://)</label><input class="input mono" name="endpoint" required value="' + esc(isEdit ? (p.endpoint || '') : 'https://api.deepseek.com/v1') + '" placeholder="https://api.openai.com/v1"></div>' +
+            '<div class="field"><label>Model Bawaan Tim</label><input class="input mono" name="model" required maxlength="120" value="' + esc(isEdit ? (p.modelTim || p.model || '') : 'deepseek-chat') + '" placeholder="mis. deepseek-chat / gpt-4.1"></div>' +
+            '<div class="field"><label>Catatan Kuota / Batas Harian (opsional)</label><input class="input" name="batas" maxlength="200" value="' + esc(isEdit ? (p.batas || '') : '') + '" placeholder="mis. Batas gratis 50 req/hari"></div>' +
+            '<label class="chk-row"><input type="checkbox" name="aktif"' + (!isEdit || p.aktif ? ' checked' : '') + '> Aktif dalam antrean failover Multi-AI</label>' +
+            '<div class="row" style="justify-content:space-between;margin-top:4px">' +
+              (isEdit ? '<button class="btn sm danger" type="button" data-hapus-ai>Hapus Penyedia</button>' : '<span></span>') +
+              '<div class="row">' +
+                '<button class="btn" type="button" data-close>Batal</button>' +
+                '<button class="btn primary" type="submit" data-simpan-ai>' + (isEdit ? 'Simpan Perubahan' : 'Tambahkan') + '</button>' +
+              '</div>' +
+            '</div>' +
+          '</form>' +
+        '</div>';
+
+      function tutup() {
+        document.removeEventListener('keydown', onEsc);
+        if (ov.parentNode) ov.parentNode.removeChild(ov);
+      }
+      function onEsc(ev) { if (ev.key === 'Escape') tutup(); }
+      document.addEventListener('keydown', onEsc);
+      ov.onclick = function (ev) {
+        if (ev.target === ov || ev.target.closest('[data-close]')) tutup();
+      };
+
+      var btnDel = ov.querySelector('[data-hapus-ai]');
+      if (btnDel && isEdit) {
+        btnDel.onclick = async function () {
+          if (!confirm('Hapus penyedia "' + p.penyedia + '" beserta kunci timnya dari daftar Multi-AI?')) return;
+          btnDel.disabled = true;
+          var rd = await o.api('ai.hapus', { id: p.id });
+          btnDel.disabled = false;
+          o.toast((rd && rd.message) || 'Penyedia dihapus.', rd && rd.success ? 'ok' : 'bad');
+          if (rd && rd.success) { tutup(); delete MODEL[p.id]; await muat(); o.saatBerubah(); }
+        };
+      }
+
+      var frm = ov.querySelector('[data-form-ai]');
+      frm.onsubmit = async function (ev) {
+        ev.preventDefault();
+        var btnSave = ov.querySelector('[data-simpan-ai]');
+        var payload = {
+          penyedia: frm.penyedia.value.trim(),
+          jenis: frm.jenis.value,
+          endpoint: frm.endpoint.value.trim().replace(/\/+$/, ''),
+          model: frm.model.value.trim(),
+          batas: frm.batas.value.trim(),
+          aktif: frm.aktif.checked
+        };
+        if (isEdit) payload.id = p.id;
+        if (!payload.penyedia || !payload.model || !/^https:\/\/[^\s]+$/.test(payload.endpoint)) {
+          o.toast('Nama, model, dan endpoint https:// wajib diisi dengan benar.', 'warn');
+          return;
+        }
+        btnSave.disabled = true;
+        var rs = await o.api('ai.simpan', payload);
+        btnSave.disabled = false;
+        o.toast((rs && rs.message) || 'Tersimpan.', rs && rs.success ? 'ok' : 'bad');
+        if (rs && rs.success) {
+          tutup();
+          if (isEdit) delete MODEL[p.id];
+          await muat();
+          o.saatBerubah();
+        }
+      };
+
+      document.body.appendChild(ov);
+      var firstInp = frm.querySelector('input[name="penyedia"]');
+      if (firstInp) firstInp.focus();
     }
 
     function setKet(id, t, k) {
@@ -298,6 +391,12 @@
         var id2 = pk.dataset.pakai, val = el.querySelector('[data-lain="' + CSS.escape(id2) + '"] input').value.trim();
         if (val) gantiModel(p_(id2), val); return;
       }
+      var ed = e.target.closest('[data-edit]');
+      if (ed) {
+        var pEd = p_(ed.dataset.edit);
+        if (pEd) bukaModalEdit(pEd);
+        return;
+      }
       var uji = e.target.closest('[data-uji]');
       if (uji) {
         var id3 = uji.dataset.uji; uji.disabled = true; setKet(id3, 'Menguji koneksi...', '');
@@ -307,12 +406,7 @@
         return;
       }
       if (e.target.closest('[data-tambah]')) {
-        var nama = prompt('Nama penyedia (mis. DeepSeek / Together AI):'); if (!nama) return;
-        var ep = prompt('Endpoint dasar OpenAI-compatible (akhiran /v1):', 'https://api.deepseek.com/v1'); if (!ep) return;
-        var md = prompt('ID Model bawaan:', 'deepseek-chat'); if (!md) return;
-        var rt = await o.api('ai.simpan', { penyedia: nama, endpoint: ep, model: md, jenis: 'openai', aktif: true });
-        o.toast(rt.message, rt.success ? 'ok' : 'bad');
-        if (rt.success) { await muat(); o.saatBerubah(); }
+        bukaModalEdit(null);
       }
     };
 
