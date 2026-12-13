@@ -482,9 +482,27 @@
   }
 
   function renderRahasia() {
-    if (STATE.rahasia.GOOGLE_CLIENT_ID) $('admClientId').value = STATE.rahasia.GOOGLE_CLIENT_ID.nilai || '';
-    if (STATE.rahasia.APP_URL) $('admAppUrl').value = STATE.rahasia.APP_URL.nilai || '';
-    if (STATE.rahasia.ADMIN_EMAILS) $('admEmails').value = STATE.rahasia.ADMIN_EMAILS.nilai || '';
+    var locked = API.isDemoMode();
+    if (locked) {
+      if ($('admClientId')) $('admClientId').value = '••••••••••.apps.googleusercontent.com (Terkunci di Demo)';
+      if ($('admAppUrl')) $('admAppUrl').value = 'https://hanifawijaya08-svg.github.io/AI-Academic-Writer/';
+      if ($('admEmails')) $('admEmails').value = 'ketua.tim@gmail.com (Terkunci di Demo)';
+    } else {
+      if (STATE.rahasia.GOOGLE_CLIENT_ID) $('admClientId').value = STATE.rahasia.GOOGLE_CLIENT_ID.nilai || '';
+      if (STATE.rahasia.APP_URL) $('admAppUrl').value = STATE.rahasia.APP_URL.nilai || '';
+      if (STATE.rahasia.ADMIN_EMAILS) $('admEmails').value = STATE.rahasia.ADMIN_EMAILS.nilai || '';
+    }
+    ['admClientId', 'admAppUrl', 'admEmails'].forEach(function (id) {
+      var el = $(id);
+      if (el) { el.disabled = locked; el.readOnly = locked; }
+    });
+    ['btnSaveRahasia', 'btnChangeDarurat', 'btnFlushLogs', 'btnClearCache', 'btnMigRun'].forEach(function (id) {
+      var el = $(id);
+      if (el) {
+        el.disabled = locked;
+        el.title = locked ? 'Terkunci di Mode Demo — hanya dapat diubah saat login sebagai Admin nyata' : '';
+      }
+    });
   }
 
   /* ==================== RIWAYAT LOCALSTORAGE ==================== */
@@ -1200,6 +1218,7 @@
     });
   };
   $('btnMigRun').onclick = function () {
+    if (API.isDemoMode()) { toast('Eksekusi migrasi terkunci di Mode Demo (gunakan tombol Pindai Dry-Run untuk simulasi).', 'warn'); return; }
     if (!confirm('Jalankan migrasi & sinkronisasi delta sekarang? Spreadsheet lama TIDAK akan disentuh.')) return;
     A.runBusy(this, async function () {
       var r = await API.call('migrasi.jalankan', { sourceId: $('inMigSource').value.trim() });
@@ -1209,17 +1228,20 @@
   };
 
   $('btnSaveRahasia').onclick = function () {
+    if (API.isDemoMode()) { toast('Konfigurasi sistem & Login Google terkunci di Mode Demo.', 'warn'); return; }
     A.runBusy(this, async function () {
       var r = await API.call('rahasia.simpan', { GOOGLE_CLIENT_ID: $('admClientId').value.trim(), APP_URL: $('admAppUrl').value.trim(), ADMIN_EMAILS: $('admEmails').value.trim() });
       toast(r.message, r.success ? 'ok' : 'bad');
     });
   };
   $('btnChangeDarurat').onclick = async function () {
+    if (API.isDemoMode()) { toast('Ganti Sandi Darurat terkunci di Mode Demo.', 'warn'); return; }
     var p = prompt('Masukkan kata sandi darurat baru (min. 10 karakter, huruf + angka):'); if (!p) return;
     var r = await API.call('auth.gantiDarurat', { passwordBaru: p });
     toast(r.message, r.success ? 'ok' : 'bad');
   };
   $('btnFlushLogs').onclick = async function () {
+    if (API.isDemoMode()) { toast('Flush Log terkunci di Mode Demo.', 'warn'); return; }
     var r = await API.call('sistem.flushLogs', {});
     toast(r.message, r.success ? 'ok' : 'bad');
   };
@@ -1352,6 +1374,7 @@
   };
 
   $('btnClearCache').onclick = function () {
+    if (API.isDemoMode()) { toast('Bersihkan Cache Server terkunci di Mode Demo.', 'warn'); return; }
     A.runBusy(this, async function () {
       var r = await API.call('sistem.bersihkanCache', {});
       toast(r.message, r.success ? 'ok' : 'bad');
