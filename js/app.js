@@ -699,7 +699,7 @@
     STATE.pustaka = []; STATE.templates = []; STATE.lab = []; STATE.bimbingan = []; STATE.users = [];
     STATE.feedback = { total: 0, rataRating: 0, sangatBerminat: 0, berminat: 0, rows: [] };
     ['docEditor', 'inTopic', 'inInstr', 'inDoiLookup', 'tplRawText', 'gapTopic', 'inMigSource'].forEach(function (id) { if ($(id)) $(id).value = ''; });
-    ['coachRecs', 'tplAuditResult', 'gapResultBox', 'sidangResultBox', 'sintaResultBox', 'migReportBox'].forEach(function (id) { if ($(id)) $(id).innerHTML = ''; });
+    ['coachRecs', 'tplAuditResult', 'labAiOut', 'specOut', 'gapResultBox', 'sidangResultBox', 'sintaResultBox', 'migReportBox'].forEach(function (id) { if ($(id)) $(id).innerHTML = ''; });
     if ($('coachScore')) $('coachScore').textContent = '--/100';
     if ($('coachBar')) $('coachBar').style.width = '0%';
     if ($('coachSummary')) $('coachSummary').textContent = 'Klik tombol di bawah untuk mendiagnosis kelengkapan bab, sitasi, & prioritas revisi.';
@@ -755,6 +755,38 @@
       $('coachRecs').innerHTML =
         '<div class="rec-row"><span><b>#1</b> Lengkapi merek alat UV-Vis di Bab 3.</span><button class="btn sm" data-jump="TEMPLATE_ANALYZER" type="button">Audit Template</button></div>' +
         '<div class="rec-row"><span><b>#2</b> Periksa kalimat kaku di Bab 1 via /humanizer.</span><button class="btn sm" data-jump="HUMANIZER_ACADEMIC" type="button">Buka Humanizer</button></div>';
+    }
+
+    // 1b. Workspace Output AI langsung terlihat (tidak tersembunyi) agar pengguna langsung lihat wujud output ter-render!
+    var demoAiDraft =
+      '### 4.2 Pengaruh pH Media Reaksi terhadap Degradasi Metilen Biru\n\n' +
+      'Efisiensi degradasi fotokatalitik metilen biru oleh katalis **Fe_2O_3/SiO_2** meningkat signifikan dari pH 3 (64,20 ± 0,85%) hingga mencapai nilai optimum pada **pH 5 sebesar 91,85 ± 0,74%** dalam media H_2SO_4 0,1 M (Sari et al., 2024). Linearitas kurva kalibrasi tervalidasi dengan **R^2 = 0,99996** dan presisi sangat baik (RSD <= 1,77%).\n\n' +
+      'Pada kondisi terlalu asam (pH < 4), kelebihan ion H^+ memicu tolakan elektrostatik terhadap kation metilen biru sehingga adsorpsi menurun tajam (Pratama & Nugroho, 2023). Penjelasan titik muatan nol permukaan perlu dilengkapi dengan rujukan spesifik [BUTUH REFERENSI: nilai PZC Fe2O3 pada media sulfat].\n\n' +
+      'Uji stabilitas siklus ulang menunjukkan katalis tetap mempertahankan efisiensi >82% hingga lima siklus pada limbah tekstil riil (Rahmawati et al., 2025).';
+    STATE.lastOutput = demoAiDraft;
+    if ($('aiOutputTitle')) $('aiOutputTitle').textContent = 'Contoh Output AI — Draft Terbimbing Bab 4.2 (Siap Sisip / Pratinjau)';
+    if ($('aiOutputMeta')) $('aiOutputMeta').textContent = 'Terverifikasi 5 Pustaka · Notasi Kimia Otomatis';
+    if ($('aiOutputBody')) {
+      $('aiOutputBody').innerHTML = A.renderMd(demoAiDraft) +
+        '<p style="font-size:11px;color:var(--muted);font-style:italic;margin-top:8px">Contoh output Mode Demo — klik tombol di bawah untuk menyisipkan ke Editor atau klik <b>Pratinjau Dokumen</b> di atas untuk melihat tampilan lembar ilmiah utuh.</p>';
+    }
+    if ($('aiOutputCard')) $('aiOutputCard').hidden = false;
+
+    // 1c. Data Lab: contoh Analisis AI & Draf Bab 4 + Analisis Spektrum FTIR langsung tampil
+    if ($('labAiOut') && !$('labAiOut').innerHTML) {
+      $('labAiOut').innerHTML =
+        '<div class="coach-box">' +
+          '<div class="row" style="justify-content:space-between"><b>Contoh Rekomendasi Analisis &amp; Draf Bab 4 (SCIENTIFIC_ANALYST)</b><span class="badge b-ok">Layak Analisis</span></div>' +
+          '<div style="font-size:12.5px"><b>Uji statistik disarankan:</b> Lanjutkan perbandingan antar pH (muat data <code>LAB-002</code>) dengan One-Way ANOVA + uji lanjut Tukey HSD (α = 0,05).</div>' +
+          '<div class="output-body" style="padding:8px 0">' + A.renderMd('### 4.1 Validasi Kurva Kalibrasi UV-Vis (664 nm)\nKurva kalibrasi metilen biru menunjukkan linearitas sangat tinggi dengan **R^2 = 0,99996**, batas deteksi **LOD = 0,1771 mg/L**, batas kuantifikasi **LOQ = 0,5366 mg/L**, serta presisi replikasi n = 3 yang memenuhi kriteria analitik (RSD <= 1,77%) (Sari et al., 2024).') + '</div>' +
+        '</div>';
+    }
+    if ($('specInfo') && !$('specInfo').value) $('specInfo').value = 'FTIR Katalis Fe2O3/SiO2 (4000–400 cm^-1)';
+    if ($('specOut') && !$('specOut').innerHTML) {
+      $('specOut').innerHTML =
+        '<div class="output-body" style="border:1px solid var(--line);border-radius:8px">' +
+          A.renderMd('### Pembacaan Awal Puncak Spektrum FTIR (Contoh Demo)\n- **540 cm^-1**: vibrasi regangan ikatan **Fe-O** khas hematit Fe_2O_3 (Kurniawan & Dewi, 2024).\n- **1080 cm^-1**: vibrasi regangan asimetris kerangka **Si-O-Si** penyangga silika.\n- **3420 cm^-1**: vibrasi ulur gugus **-OH** permukaan yang mendukung adsorpsi zat warna.') +
+        '</div>';
     }
 
     // 2. Pustaka: contoh DOI siap klik Cek DOI
@@ -904,7 +936,145 @@
     });
   };
 
+  function renderAcademicDoc(rawText) {
+    var lines = String(rawText || '').split(/\r?\n/), out = [];
+    lines.forEach(function (raw) {
+      var t = raw.trim();
+      if (!t) return;
+      if (/^(ABSTRAK|ABSTRACT|BAB\s+[0-9IVX]+\b|DAFTAR\s+PUSTAKA)/i.test(t)) {
+        out.push('<h1>' + esc(t) + '</h1>');
+      } else if (/^\d+\.\d+\s+/.test(t)) {
+        out.push('<h3>' + A.renderMd(t).replace(/^<p>|<\/p>$/g, '') + '</h3>');
+      } else {
+        out.push(A.renderMd(t));
+      }
+    });
+    return out.join('');
+  }
+
+  function buildLabTableHtml(res) {
+    if (!res) return '';
+    if (res.regresi && Array.isArray(res.baris)) {
+      return '<table class="paper-tbl"><thead><tr><th>Konsentrasi (x)</th><th>Rata-rata ± SD</th><th>RSD (%)</th><th>n</th></tr></thead><tbody>' +
+        res.baris.map(function (b) {
+          return '<tr><td>' + esc(b.x) + '</td><td>' + esc(b.mean) + ' ± ' + esc(b.sd) + '</td><td>' + esc(b.rsd) + '%</td><td>' + esc(b.n) + '</td></tr>';
+        }).join('') +
+        '</tbody></table>' +
+        '<p style="font-size:13px;font-family:\'Plus Jakarta Sans\',sans-serif;color:#334155"><b>Ringkasan Regresi Eksak:</b> ' + esc(res.regresi.persamaan) + ' · <b>R² = ' + esc(res.regresi.rSquared) + '</b> · LOD = ' + esc(res.regresi.lod) + ' · LOQ = ' + esc(res.regresi.loq) + ' · RSD Maks = ' + esc(res.rsdMaks) + '%</p>';
+    }
+    if (res.anova && Array.isArray(res.kelompok)) {
+      return '<table class="paper-tbl"><thead><tr><th>Perlakuan</th><th>Rata-rata ± SD</th><th>RSD (%)</th><th>n</th></tr></thead><tbody>' +
+        res.kelompok.map(function (k) {
+          return '<tr><td>' + esc(k.label) + '</td><td>' + esc(k.mean) + ' ± ' + esc(k.sd) + '</td><td>' + esc(k.rsd) + '%</td><td>' + esc(k.n) + '</td></tr>';
+        }).join('') +
+        '</tbody></table>' +
+        '<p style="font-size:13px;font-family:\'Plus Jakarta Sans\',sans-serif;color:#334155"><b>Ringkasan One-Way ANOVA:</b> F-Statistik = <b>' + esc(res.anova.fStatistik) + '</b> (df = ' + esc(res.anova.dfAntar) + ', ' + esc(res.anova.dfDalam) + ') · ' + (res.anova.signifikanAlpha05 ? 'Signifikan (p &lt; 0,05)' : 'Belum signifikan') + '</p>';
+    }
+    return '';
+  }
+
+  function formatBibPreview(refs, style) {
+    var sorted = (refs || []).slice().sort(function (a, b) {
+      return String(a.Penulis || '').localeCompare(String(b.Penulis || ''));
+    });
+    if (!sorted.length) return '<p style="color:#64748B;font-style:italic">Belum ada referensi di menu Pustaka.</p>';
+    return sorted.map(function (r, idx) {
+      var doi = r.DOI ? ' <a href="https://doi.org/' + esc(r.DOI) + '" target="_blank" rel="noopener" style="color:#2563EB">https://doi.org/' + esc(r.DOI) + '</a>' : '';
+      var num = /IEEE|ACS|Vancouver/i.test(style || '') ? ('[' + (idx + 1) + '] ') : '';
+      return '<p class="paper-bib">' + num + esc(r.Penulis || 'Anonim') + ' (' + esc(r.Tahun || 'n.d.') + '). ' + esc(r.Judul || '') + '. <i>' + esc(r.Jurnal_Penerbit || '') + '</i>' + (r.Volume_Issue_Hal ? ', ' + esc(r.Volume_Issue_Hal) : '') + '.' + doi + '</p>';
+    }).join('');
+  }
+
+  function openDocPreview() {
+    if (typeof A.runLabCalcLocal === 'function' && !STATE.lastLabResult) A.runLabCalcLocal();
+    var tpl = STATE.templates.find(function (t) { return t.Aktif === 'Ya'; }) || STATE.templates[0] || null;
+    var gaya = (tpl && tpl.Gaya_Sitasi) || 'APA 7th';
+    var docText = ($('docEditor') && $('docEditor').value.trim()) || '';
+    var svgEl = $('labSvgBox') ? $('labSvgBox').querySelector('svg') : null;
+    var svgHtml = svgEl ? svgEl.outerHTML : '';
+    var coachScore = ($('coachScore') && $('coachScore').textContent) || '--/100';
+    var labHtml = buildLabTableHtml(STATE.lastLabResult);
+    var labNoteHtml = $('labAiOut') ? $('labAiOut').innerHTML : '';
+
+    var ov = document.createElement('div');
+    ov.className = 'overlay doc-preview-ov';
+    ov.setAttribute('role', 'dialog');
+    ov.setAttribute('aria-modal', 'true');
+    ov.innerHTML =
+      '<div class="dialog doc-preview-dlg">' +
+        '<div class="preview-toolbar">' +
+          '<div><b>Pratinjau Dokumen Ilmiah (Output Akhir)</b><div style="font-size:11.5px;color:#CBD5E1">Gabungan naskah ter-render, analisis Data Lab + grafik, dan Daftar Pustaka otomatis</div></div>' +
+          '<div class="row">' +
+            '<button class="btn sm primary" type="button" data-prev-print>Cetak / Simpan PDF</button>' +
+            '<button class="btn sm" type="button" data-prev-copy style="background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.25);color:#fff">Salin Teks</button>' +
+            '<button class="btn sm" type="button" data-prev-docs style="background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.25);color:#fff">Ekspor Docs</button>' +
+            '<button class="btn sm" type="button" data-close style="background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.25);color:#fff" aria-label="Tutup">✕</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="preview-scroll">' +
+          '<article class="paper-sheet" id="docPreviewPaper">' +
+            '<div class="paper-meta">' +
+              '<div class="row" style="justify-content:space-between"><b>Template Aktif: ' + esc(tpl ? tpl.Nama_Template : 'Standar Akademik') + '</b><span class="badge b-blue">Sitasi ' + esc(gaya) + '</span></div>' +
+              '<div>Format: ' + esc(tpl ? (tpl.Font + ' ' + tpl.Ukuran_Font + ' pt · Spasi ' + tpl.Spasi + ' · Margin ' + tpl.Margin_Cm + ' cm') : 'Times New Roman 12 pt · Spasi 1,5') + '</div>' +
+              '<div class="row" style="gap:8px;margin-top:2px">' +
+                '<span class="badge b-ok">Research Coach: ' + esc(coachScore) + '</span>' +
+                '<span class="badge b-blue">Pustaka Terverifikasi: ' + STATE.pustaka.length + ' sumber</span>' +
+                (STATE.lab.length ? '<span class="badge b-gray">Data Lab: ' + STATE.lab.length + ' eksperimen</span>' : '') +
+              '</div>' +
+            '</div>' +
+            (docText ? renderAcademicDoc(docText) : '<p style="color:#64748B;font-style:italic">Editor naskah masih kosong. Tulis naskah atau muat contoh di Workspace.</p>') +
+            (STATE.lastOutput ? (
+              '<div class="paper-sec-title">Output Draf AI Terbaru (Siap Disisipkan ke Naskah)</div>' +
+              '<div style="background:#F8FAFC;border:1px dashed #93C5FD;border-radius:6px;padding:12px 14px">' + A.renderMd(STATE.lastOutput) + '</div>'
+            ) : '') +
+            (labHtml ? (
+              '<div class="paper-sec-title">Lampiran Hasil Hitung Eksak &amp; Analisis Data Lab — ' + esc(($('labTitle') && $('labTitle').value) || 'Eksperimen') + '</div>' +
+              '<p style="font-size:13px;font-family:\'Plus Jakarta Sans\',sans-serif;color:#475569;margin-bottom:6px">Kondisi: ' + esc(($('labCond') && $('labCond').value) || '-') + '</p>' +
+              labHtml +
+              (svgHtml ? '<div class="paper-chart">' + svgHtml + '</div>' : '') +
+              (labNoteHtml ? '<div style="margin-top:10px;font-family:\'Plus Jakarta Sans\',sans-serif;font-size:13px">' + labNoteHtml + '</div>' : '')
+            ) : '') +
+            '<div class="paper-sec-title">Daftar Pustaka Otomatis (' + esc(gaya) + ' · ' + STATE.pustaka.length + ' Referensi Terverifikasi)</div>' +
+            formatBibPreview(STATE.pustaka, gaya) +
+            '<p style="margin-top:22px;padding-top:10px;border-top:1px solid #E2E8F0;font-family:\'Plus Jakarta Sans\',sans-serif;font-size:11px;color:#64748B;font-style:italic">Pratinjau dibuat oleh AI Academic Workspace — seluruh angka lab dihitung deterministik, rumus kimia &amp; sitasi wajib diverifikasi ulang oleh penulis dan dosen pembimbing.</p>' +
+          '</article>' +
+        '</div>' +
+      '</div>';
+
+    function tutup() {
+      document.removeEventListener('keydown', onEsc);
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+    }
+    function onEsc(ev) { if (ev.key === 'Escape') tutup(); }
+    document.addEventListener('keydown', onEsc);
+    ov.onclick = function (ev) {
+      if (ev.target === ov || ev.target.closest('[data-close]')) tutup();
+    };
+    ov.querySelector('[data-prev-print]').onclick = function () { window.print(); };
+    ov.querySelector('[data-prev-copy]').onclick = function () {
+      var plain = ($('docPreviewPaper') && $('docPreviewPaper').innerText) || docText;
+      navigator.clipboard.writeText(plain).then(function () { toast('Seluruh naskah & daftar pustaka rapi disalin.', 'ok'); });
+    };
+    ov.querySelector('[data-prev-docs]').onclick = function () {
+      if (API.isDemoMode()) {
+        toast('Di versi login nyata, tombol ini langsung membuat/memperbarui Google Docs lengkap dengan rumus kimia & Daftar Pustaka.', 'ok');
+      } else {
+        tutup();
+        $('btnDocsExport').click();
+      }
+    };
+    document.body.appendChild(ov);
+  }
+  A.openDocPreview = openDocPreview;
+
+  if ($('btnDocPreview')) $('btnDocPreview').onclick = openDocPreview;
+
   $('btnDocsExport').onclick = function () {
+    if (API.isDemoMode()) {
+      openDocPreview();
+      toast('Mode Demo: menampilkan Pratinjau Dokumen siap cetak & ekspor Google Docs!', 'ok');
+      return;
+    }
     A.runBusy(this, async function () {
       var r = await API.call('docs.ekspor', { docId: $('wsDocUrl').value.trim(), content: $('docEditor').value, title: $('inTopic').value.trim() || 'Draf Karya Ilmiah' });
       if (!r.success) { toast(r.message, 'bad'); return; }
@@ -1319,7 +1489,10 @@
     $('demoTourBar').onclick = function (e) {
       if (e.target.closest('#btnCloseTour')) { $('demoTourBar').hidden = true; return; }
       var st = e.target.closest('[data-tour]');
-      if (st) A.navigate(st.dataset.tour);
+      if (st) {
+        if (st.dataset.tour === 'preview') openDocPreview();
+        else A.navigate(st.dataset.tour);
+      }
     };
   }
 
