@@ -368,11 +368,14 @@ a.nav-btn { text-decoration: none; display: inline-flex; align-items: center; ga
 }
 .preview-scroll { overflow-y: auto; padding: 20px; background: var(--subtle); flex: 1; }
 .paper-sheet {
+  --navy: #1E3A5F; --primary: #2563EB; --ink: #0F172A; --ink-2: #334155; --muted: #64748B;
+  --line: #E2E8F0; --line-strong: #CBD5E1; --bg: #F8FAFC; --surface: #FFFFFF; --subtle: #F1F5F9;
   background: #FFFFFF; color: #0F172A; max-width: 760px; margin: 0 auto;
   padding: 36px 44px; border-radius: 6px; border: 1px solid #CBD5E1;
   box-shadow: 0 6px 24px rgba(15, 23, 42, 0.12);
   font-family: 'Times New Roman', Georgia, serif; font-size: 15px; line-height: 1.65;
 }
+.paper-tbl-wrap { overflow-x: auto; max-width: 100%; }
 .paper-meta {
   font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 11.5px; color: #475569;
   background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 10px 14px;

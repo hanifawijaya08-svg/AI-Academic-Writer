@@ -954,21 +954,23 @@
 
   function buildLabTableHtml(res) {
     if (!res) return '';
-    if (res.regresi && Array.isArray(res.baris)) {
-      return '<table class="paper-tbl"><thead><tr><th>Konsentrasi (x)</th><th>Rata-rata ± SD</th><th>RSD (%)</th><th>n</th></tr></thead><tbody>' +
-        res.baris.map(function (b) {
-          return '<tr><td>' + esc(b.x) + '</td><td>' + esc(b.mean) + ' ± ' + esc(b.sd) + '</td><td>' + esc(b.rsd) + '%</td><td>' + esc(b.n) + '</td></tr>';
+    if (res.regresi && Array.isArray(res.titik)) {
+      return '<div class="paper-tbl-wrap"><table class="paper-tbl"><thead><tr><th>Konsentrasi (x)</th><th>R1</th><th>R2</th><th>R3</th><th>Rata-rata ± SD</th><th>RSD (%)</th></tr></thead><tbody>' +
+        res.titik.map(function (b) {
+          var reps = b.replicates || [];
+          return '<tr><td>' + esc(b.x) + '</td><td>' + esc(reps[0] !== undefined ? reps[0] : '-') + '</td><td>' + esc(reps[1] !== undefined ? reps[1] : '-') + '</td><td>' + esc(reps[2] !== undefined ? reps[2] : '-') + '</td><td>' + esc(b.mean) + ' ± ' + esc(b.sd) + '</td><td>' + esc(b.rsdPersen) + '%</td></tr>';
         }).join('') +
-        '</tbody></table>' +
-        '<p style="font-size:13px;font-family:\'Plus Jakarta Sans\',sans-serif;color:#334155"><b>Ringkasan Regresi Eksak:</b> ' + esc(res.regresi.persamaan) + ' · <b>R² = ' + esc(res.regresi.rSquared) + '</b> · LOD = ' + esc(res.regresi.lod) + ' · LOQ = ' + esc(res.regresi.loq) + ' · RSD Maks = ' + esc(res.rsdMaks) + '%</p>';
+        '</tbody></table></div>' +
+        '<p style="font-size:13px;font-family:\'Plus Jakarta Sans\',sans-serif;color:#334155"><b>Ringkasan Regresi Eksak:</b> ' + esc(res.regresi.persamaan) + ' · <b>R² = ' + esc(res.regresi.rSquared) + '</b> · LOD = ' + esc(res.regresi.lod) + ' · LOQ = ' + esc(res.regresi.loq) + ' · RSD Maks = ' + esc(res.rsdMaksPersen) + '%</p>';
     }
     if (res.anova && Array.isArray(res.kelompok)) {
-      return '<table class="paper-tbl"><thead><tr><th>Perlakuan</th><th>Rata-rata ± SD</th><th>RSD (%)</th><th>n</th></tr></thead><tbody>' +
+      var top = res.kelompokTertinggi ? (' · Tertinggi: <b>' + esc(res.kelompokTertinggi.label) + ' (' + esc(res.kelompokTertinggi.mean) + ')</b>') : '';
+      return '<div class="paper-tbl-wrap"><table class="paper-tbl"><thead><tr><th>Perlakuan</th><th>n</th><th>Rata-rata ± SD</th><th>RSD (%)</th></tr></thead><tbody>' +
         res.kelompok.map(function (k) {
-          return '<tr><td>' + esc(k.label) + '</td><td>' + esc(k.mean) + ' ± ' + esc(k.sd) + '</td><td>' + esc(k.rsd) + '%</td><td>' + esc(k.n) + '</td></tr>';
+          return '<tr><td>' + esc(k.label) + '</td><td>' + esc(k.n) + '</td><td>' + esc(k.mean) + ' ± ' + esc(k.sd) + '</td><td>' + esc(k.rsdPersen) + '%</td></tr>';
         }).join('') +
-        '</tbody></table>' +
-        '<p style="font-size:13px;font-family:\'Plus Jakarta Sans\',sans-serif;color:#334155"><b>Ringkasan One-Way ANOVA:</b> F-Statistik = <b>' + esc(res.anova.fStatistik) + '</b> (df = ' + esc(res.anova.dfAntar) + ', ' + esc(res.anova.dfDalam) + ') · ' + (res.anova.signifikanAlpha05 ? 'Signifikan (p &lt; 0,05)' : 'Belum signifikan') + '</p>';
+        '</tbody></table></div>' +
+        '<p style="font-size:13px;font-family:\'Plus Jakarta Sans\',sans-serif;color:#334155"><b>Ringkasan One-Way ANOVA:</b> F(' + esc(res.anova.dfBetween) + ', ' + esc(res.anova.dfWithin) + ') = <b>' + esc(res.anova.fStatistik) + '</b>' + top + '</p>';
     }
     return '';
   }
