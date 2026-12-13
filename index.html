@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Academic Workspace — Asisten Karya Ilmiah, Skripsi, Tesis &amp; Jurnal</title>
+  <link rel="preconnect" href="https://script.google.com">
+  <link rel="preconnect" href="https://script.googleusercontent.com">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css?v=2.4.0-turbo2">
+</head>
+<body>
+
+<!-- ==================== LAYAR MASUK (LOGIN) ==================== -->
+<div id="loginScreen" class="login-shell">
+  <div class="login-card">
+    <div class="login-brand">
+      <div>
+        <div class="brand" style="margin-bottom:18px"><span class="brand-mark">AI</span> AI Academic Workspace</div>
+        <h1>Asisten Karya Ilmiah yang Terverifikasi &amp; Etis</h1>
+        <p style="margin-top:10px">Satu ruang kerja cepat untuk penulisan skripsi, tesis, dan jurnal — terintegrasi Google Docs, Pustaka CrossRef/OpenAlex, Analisis Data Lab, dan Multi-AI Failover.</p>
+      </div>
+      <ul class="login-pts">
+        <li><span>✓</span><span><b>Anti-Halusinasi Sitasi:</b> Verifikasi DOI CrossRef &amp; OpenAlex + Grounded Drafting.</span></li>
+        <li><span>✓</span><span><b>100% Hitung Deterministik:</b> Regresi, R², LOD/LOQ, Mean ± SD &amp; ANOVA eksak.</span></li>
+        <li><span>✓</span><span><b>Multi-AI Hybrid:</b> Gemini, Groq, OpenRouter &amp; Mistral dengan failover 429 otomatis.</span></li>
+      </ul>
+      <div style="font-size:11.5px;color:#94A3B8">Versi 2.4.0-turbo2 · 14 Agen (/sinta &amp; /humanizer) · GAS Turbo2</div>
+    </div>
+
+    <div class="login-form">
+      <div>
+        <h2 style="font-size:20px">Masuk ke Workspace</h2>
+        <p style="font-size:13px;color:var(--ink-2);margin-top:4px" id="loginSubtitle">Masuk dengan akun Google tim atau akses Admin Darurat.</p>
+      </div>
+
+      <div id="googleBtnWrap" hidden>
+        <div id="googleSignInDiv"></div>
+        <div style="text-align:center;font-size:12px;color:var(--muted);margin:8px 0">atau masuk sebagai Admin Darurat</div>
+      </div>
+
+      <form id="formLoginDarurat" style="display:grid;gap:11px">
+        <div class="field">
+          <label for="inUser">Nama Pengguna</label>
+          <input class="input" id="inUser" type="text" value="darurat" autocomplete="username" required>
+        </div>
+        <div class="field">
+          <label for="inPass">Kata Sandi</label>
+          <input class="input" id="inPass" type="password" placeholder="Tempel sandi dari Log setupAppEnvironment" autocomplete="current-password" required>
+        </div>
+        <button class="btn primary full" type="submit" id="btnLoginSubmit">Masuk ke Aplikasi</button>
+      </form>
+
+      <div id="configWarning" class="card" style="background:var(--amber-soft);border-color:var(--amber-line);font-size:12px;color:var(--amber-ink)" hidden>
+        <b>Backend GAS belum dihubungkan di <code>js/config.js</code>.</b> Anda tetap dapat mencoba seluruh antarmuka dalam <b>Mode Demo Lokal</b> sekarang.
+      </div>
+      <button class="btn full" type="button" id="btnDemoMode">Coba Mode Demo Lokal (Tanpa Backend)</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== APLIKASI UTAMA (SPA 0ms) ==================== -->
+<div id="appShell" hidden>
+  <div id="offlineBanner" class="offline-strip" hidden>Perangkat sedang offline — menampilkan data cache lokal.</div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">AI</span>
+      <span>AI Academic Workspace</span>
+    </div>
+
+    <nav class="nav-tabs" aria-label="Navigasi utama">
+      <button class="nav-btn active" data-route="workspace">Workspace</button>
+      <button class="nav-btn" data-route="pustaka">Pustaka <span class="cnt" id="cntRef">0</span></button>
+      <button class="nav-btn" data-route="template">Template <span class="cnt" id="cntTpl">0</span></button>
+      <button class="nav-btn" data-route="lab">Data Lab</button>
+      <button class="nav-btn" data-route="riset">Gap &amp; Sidang</button>
+      <button class="nav-btn" data-route="ai">Multi-AI</button>
+      <button class="nav-btn admin-only" data-route="migrasi" hidden>Migrasi DB</button>
+      <button class="nav-btn admin-only" data-route="admin" hidden>Admin</button>
+    </nav>
+
+    <div class="top-right">
+      <button class="ai-chip-top" id="topAiChip" type="button" title="Buka Pengaturan Multi-AI">
+        <span class="dot" id="topAiDot"></span><span id="topAiLabel">Memuat AI...</span>
+      </button>
+      <button class="icon-btn" id="btnForceRefresh" type="button" title="Segarkan Data dari Server" aria-label="Segarkan Data dari Server">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+      </button>
+      <button class="icon-btn" id="btnTheme" type="button" title="Ubah Tema Terang/Gelap" aria-label="Ubah Tema">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+      <button class="btn sm" id="btnLogout" type="button" style="background:rgba(255,255,255,0.1);border-color:rgba(255,255,255,0.2);color:#fff">Keluar</button>
+    </div>
+  </header>
+
+  <div class="ethics-strip">
+    <div class="e-left">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span id="ethicsText">Asisten penyusunan &amp; penyempurnaan — <b>wajib diverifikasi</b> penulis, sumber literatur asli, &amp; dosen pembimbing.</span>
+    </div>
+    <span class="mono" style="font-size:11px" id="perfBadge">SPA Siap · 0 ms</span>
+  </div>
+
+  <main class="main-wrap">
+
+    <!-- 1. WORKSPACE TULIS & EDIT + RESEARCH COACH -->
+    <section class="page active" id="page-workspace">
+      <div class="ws-grid">
+        <!-- EDITOR KIRI -->
+        <div class="card">
+          <div class="doc-bar">
+            <input class="input" id="wsDocUrl" placeholder="Opsional: Tempel Link / ID Google Docs untuk Baca, Ekspor, atau Sinkron Daftar Pustaka..." style="flex:1;min-width:220px">
+            <button class="btn sm" id="btnDocsRead" type="button">Baca Docs</button>
+            <button class="btn sm primary" id="btnDocsExport" type="button">Ekspor ke Docs</button>
+            <button class="btn sm navy" id="btnSlidesCreate" type="button">Buat Slide Seminar</button>
+          </div>
+          <textarea id="docEditor" class="doc-editor" placeholder="Tulis atau tempel draf skripsi/tesis/jurnal di sini — atau klik 'Baca Docs' untuk menarik langsung dari Google Docs Anda. Blok sebagian kalimat lalu jalankan Parafrase / Terjemah di panel kanan."></textarea>
+          <div class="doc-stats">
+            <span>Total: <b id="statWords">0 kata</b> · Terblok: <b id="statSel">0 kata</b> · Karakter: <b id="statChars">0</b></span>
+            <div class="row">
+              <span class="badge b-blue" id="activeTplBadge">Template: Bawaan</span>
+              <button class="btn sm" id="btnSampleDoc" type="button">Muat Contoh Skripsi Kimia</button>
+            </div>
+          </div>
+
+          <!-- PANEL OUTPUT AI TER-RENDER -->
+          <div id="aiOutputCard" class="output-box" hidden>
+            <div class="output-head">
+              <span id="aiOutputTitle">Hasil AI (Ter-render)</span>
+              <div class="row"><span class="badge b-ok" id="aiOutputMeta">Grounded</span><button class="btn sm" id="btnHideOutput" type="button">Tutup</button></div>
+            </div>
+            <div class="output-body" id="aiOutputBody"></div>
+            <div class="output-foot">
+              <button class="btn sm primary" id="btnInsertCursor" type="button">Sisipkan di Kursor</button>
+              <button class="btn sm" id="btnReplaceSel" type="button">Ganti Teks Terblok</button>
+              <button class="btn sm" id="btnAppendDoc" type="button">Tambah di Akhir</button>
+              <button class="btn sm" id="btnCopyOut" type="button">Salin</button>
+              <button class="btn sm navy" id="btnExportOutDocs" type="button">Ekspor Hasil ke Docs</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SIDEBAR KANAN 360PX (PERSIS STITCH) -->
+        <aside class="card sb-panel">
+          <div style="padding:12px 14px;border-bottom:1px solid var(--line);display:grid;gap:8px">
+            <div class="coach-box">
+              <div class="row" style="justify-content:space-between">
+                <b style="font-size:12.5px">Research Coach · Kesehatan Naskah</b>
+                <span class="badge b-ok mono" id="coachScore">--/100</span>
+              </div>
+              <div class="prog-bar"><i id="coachBar" style="width:0%"></i></div>
+              <div id="coachSummary" style="font-size:11.5px;color:var(--ink-2)">Klik tombol di bawah untuk mendiagnosis kelengkapan bab, sitasi, &amp; prioritas revisi.</div>
+              <div id="coachRecs"></div>
+              <button class="btn sm primary full" id="btnRunCoach" type="button">Analisis Naskah &amp; Rekomendasi (1-Klik)</button>
+            </div>
+          </div>
+
+          <div class="sb-tabs" role="tablist">
+            <button class="sb-tab active" data-sbtab="tulis" role="tab" aria-selected="true">Tulis</button>
+            <button class="sb-tab" data-sbtab="edit" role="tab" aria-selected="false">Edit</button>
+            <button class="sb-tab" data-sbtab="sitasi" role="tab" aria-selected="false">Sitasi</button>
+            <button class="sb-tab" data-sbtab="riwayat" role="tab" aria-selected="false">Riwayat</button>
+          </div>
+
+          <!-- SUB-TAB TULIS -->
+          <div class="sb-pane active" id="sb-tulis">
+            <div class="field">
+              <label for="selDiscipline">Rumpun Ilmu</label>
+              <select class="select" id="selDiscipline">
+                <option value="Sains/Kimia-Lab">Sains / Kimia-Lab</option>
+                <option value="Kesehatan/Farmasi">Kesehatan / Farmasi</option>
+                <option value="Teknik/IT">Teknik / Informatika</option>
+                <option value="Sosial/Humaniora">Sosial / Ekonomi / Humaniora</option>
+                <option value="Umum">Umum</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="selDocType">Jenis Karya Ilmiah</label>
+              <select class="select" id="selDocType">
+                <option value="Skripsi (S1)">Skripsi (S1)</option>
+                <option value="Tesis (S2)">Tesis (S2)</option>
+                <option value="Jurnal Ilmiah">Jurnal Ilmiah</option>
+                <option value="Disertasi (S3)">Disertasi (S3)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="inTopic">Topik / Judul Sub-Bab</label>
+              <input class="input" id="inTopic" placeholder="Contoh: 4.2 Pengaruh pH terhadap Degradasi Metilen Biru">
+            </div>
+            <div class="field">
+              <label for="inInstr">Poin Argumen / Instruksi Khusus</label>
+              <textarea class="textarea" id="inInstr" placeholder="Masukkan poin kunci, data hasil ukur, atau fokus pembahasan..."></textarea>
+            </div>
+            <label class="chk-row"><input type="checkbox" id="chkUseLib" checked> Hanya gunakan Pustaka Terverifikasi (<span id="chkLibCnt">0</span>)</label>
+            <label class="chk-row"><input type="checkbox" id="chkUseCtx"> Sertakan konteks naskah editor</label>
+            <div class="grid-2">
+              <button class="btn" id="btnOutline" type="button">Buat Outline</button>
+              <button class="btn primary" id="btnDraft" type="button">Draft Terbimbing</button>
+            </div>
+          </div>
+
+          <!-- SUB-TAB EDIT -->
+          <div class="sb-pane" id="sb-edit">
+            <div class="field">
+              <label for="selParaMode">Mode Parafrase (Wajib Blok Teks ≥20 Karakter)</label>
+              <select class="select" id="selParaMode">
+                <option value="Akademik Formal">Akademik Formal (EYD V)</option>
+                <option value="Padat & Ringkas">Padat &amp; Ringkas (-20% kata)</option>
+                <option value="Ubah Struktur Kalimat">Ubah Struktur Kalimat</option>
+                <option value="Sederhanakan">Sederhanakan Kalimat Panjang</option>
+              </select>
+            </div>
+            <button class="btn primary full" id="btnParaphrase" type="button">Parafrase Teks Terblok</button>
+
+            <div class="skill-card humanizer">
+              <div class="row" style="justify-content:space-between">
+                <b style="font-size:12.5px">Humanizer Akademik (/humanizer)</b>
+                <span class="badge b-ok">Wikipedia AI Rules</span>
+              </div>
+              <p style="font-size:11.5px;color:var(--ink-2)">Bersihkan pola klise AI, perbaiki ritme kalimat, tetap jaga 100% angka, rumus kimia &amp; sitasi.</p>
+              <select class="select" id="selHumanMode" aria-label="Mode Humanizer">
+                <option value="Akademik Formal (EYD V)">Akademik Formal (EYD V · Skripsi/Tesis)</option>
+                <option value="Ringkas Jurnal (SINTA/Scopus)">Ringkas &amp; Tajam (Standar Jurnal SINTA/Scopus)</option>
+              </select>
+              <div class="grid-2">
+                <button class="btn sm" id="btnScanAi" type="button">Pindai Pola AI</button>
+                <button class="btn sm primary" id="btnHumanize" type="button">Humanize Teks</button>
+              </div>
+              <div id="humanizerScanOut"></div>
+            </div>
+
+            <div class="field" style="padding-top:8px;border-top:1px solid var(--line)">
+              <label for="selTransDir">Terjemah Ilmiah Dua Arah</label>
+              <select class="select" id="selTransDir">
+                <option value="Indonesia ke Inggris">Indonesia → Inggris (Journal Style)</option>
+                <option value="Inggris ke Indonesia">Inggris → Indonesia (EYD V)</option>
+              </select>
+            </div>
+            <button class="btn navy full" id="btnTranslate" type="button">Terjemahkan Teks Terblok</button>
+
+            <div style="display:grid;gap:8px;padding-top:8px;border-top:1px solid var(--line)">
+              <button class="btn full" id="btnCheckEyd" type="button">Cek EYD V, Redundansi &amp; Konsistensi</button>
+              <button class="btn full" id="btnAbstract" type="button">Buat Abstrak ID + EN + Keywords</button>
+            </div>
+          </div>
+
+          <!-- SUB-TAB SITASI -->
+          <div class="sb-pane" id="sb-sitasi">
+            <div class="field">
+              <label for="selCiteStyle">Gaya Sitasi</label>
+              <select class="select" id="selCiteStyle">
+                <option value="APA 7th">APA 7th Edition</option>
+                <option value="ACS">ACS (Kimia)</option>
+                <option value="IEEE">IEEE (Teknik/IT)</option>
+                <option value="Vancouver">Vancouver (Kesehatan)</option>
+                <option value="MLA 9th">MLA 9th Edition</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="inRawRefs">Tempel DOI / Referensi Mentah (Otomatis Cek CrossRef)</label>
+              <textarea class="textarea" id="inRawRefs" placeholder="Contoh: 10.1016/j.compbiomed.2024.108123&#10;atau daftar referensi acak..."></textarea>
+            </div>
+            <button class="btn primary full" id="btnFormatCite" type="button">Verifikasi &amp; Format Sitasi</button>
+            <div style="display:grid;gap:8px;padding-top:8px;border-top:1px solid var(--line)">
+              <button class="btn full" id="btnAuditSitasi" type="button">Audit Sitasi Naskah vs Pustaka</button>
+              <button class="btn navy full" id="btnSyncBibDocs" type="button">Sinkron Daftar Pustaka ke Docs (NamedRange)</button>
+            </div>
+          </div>
+
+          <!-- SUB-TAB RIWAYAT -->
+          <div class="sb-pane" id="sb-riwayat">
+            <div class="row" style="justify-content:space-between">
+              <b style="font-size:12.5px">10 Hasil Terakhir (Lokal)</b>
+              <button class="btn sm danger" id="btnClearHistory" type="button">Bersihkan Riwayat</button>
+            </div>
+            <div id="historyList" style="display:grid;gap:8px"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 2. PUSTAKA REFERENSI (CROSSREF + OPENALEX) -->
+    <section class="page" id="page-pustaka">
+      <div class="grid-2" style="margin-bottom:14px">
+        <div class="card">
+          <div class="card-head"><span class="card-title">Verifikasi Cepat via DOI (CrossRef API)</span><span class="badge b-ok">Anti-Halusinasi</span></div>
+          <div class="row">
+            <input class="input mono" id="inDoiLookup" placeholder="Contoh: 10.1038/nature12373" style="flex:1">
+            <button class="btn primary" id="btnDoiLookup" type="button">Cek DOI</button>
+          </div>
+          <div id="doiPreview" style="margin-top:10px"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span class="card-title">Cari Literatur Ilmiah (OpenAlex API)</span><span class="badge b-blue">Gratis Tanpa Key</span></div>
+          <div class="row">
+            <input class="input" id="inOpenAlex" placeholder="Cari topik: photocatalytic Fe2O3 methylene blue..." style="flex:1">
+            <button class="btn navy" id="btnSearchOA" type="button">Cari</button>
+          </div>
+          <div id="oaResults" style="margin-top:10px;display:grid;gap:6px;max-height:220px;overflow-y:auto"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Pustaka Referensi Terverifikasi</span>
+          <div class="row">
+            <input class="input" id="refSearch" placeholder="Filter judul, penulis, tag..." style="width:220px">
+            <button class="btn sm primary" id="btnAddRefManual" type="button">+ Tambah Manual</button>
+            <button class="btn sm" id="btnGenBibPreview" type="button">Pratinjau Daftar Pustaka</button>
+          </div>
+        </div>
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead><tr><th>CiteKey</th><th>Judul &amp; Penulis</th><th>Tahun</th><th>Verifikasi</th><th>Aksi</th></tr></thead>
+            <tbody id="refTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. UPLOAD & AUDIT TEMPLATE -->
+    <section class="page" id="page-template">
+      <div class="grid-2">
+        <div class="card" style="display:grid;gap:12px">
+          <div class="card-head"><span class="card-title">Unggah / Ekstrak Pedoman Skripsi &amp; Jurnal</span><span class="badge b-amber">Extract-Once (1x)</span></div>
+          <div class="field">
+            <label for="tplFilePdf">Unggah File PDF Pedoman (Maks. 8 MB · Gemini Multimodal)</label>
+            <input class="input" id="tplFilePdf" type="file" accept=".pdf">
+          </div>
+          <div class="field">
+            <label for="tplRawText">Atau Tempel Teks Pedoman Penulisan / Author Guidelines</label>
+            <textarea class="textarea" id="tplRawText" style="min-height:130px" placeholder="Tempel syarat margin, font, batas kata abstrak, gaya sitasi, dan struktur bab wajib kampus/jurnal..."></textarea>
+          </div>
+          <button class="btn primary" id="btnExtractTpl" type="button">Ekstrak Profil Aturan ke JSON</button>
+          <div id="tplExtractBox" hidden style="display:grid;gap:8px;padding-top:10px;border-top:1px solid var(--line)">
+            <div class="field"><label>Nama Template</label><input class="input" id="tplSaveName"></div>
+            <div class="field"><label>Profil Aturan JSON (Dapat Diedit Manual)</label><textarea class="textarea mono" id="tplSaveJson" style="min-height:120px"></textarea></div>
+            <button class="btn navy" id="btnSaveTpl" type="button">Simpan &amp; Aktifkan Template</button>
+          </div>
+        </div>
+
+        <div class="card" style="display:grid;gap:12px;align-content:start">
+          <div class="card-head">
+            <span class="card-title">Daftar Template &amp; Audit Kepatuhan</span>
+            <button class="btn sm primary" id="btnAuditTpl" type="button">Audit Naskah vs Template Aktif</button>
+          </div>
+          <div id="tplListContainer" style="display:grid;gap:8px"></div>
+          <div id="tplAuditResult"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. SCIENTIFIC & LAB DATA STUDIO -->
+    <section class="page" id="page-lab">
+      <div class="card" style="margin-bottom:14px">
+        <div class="card-head">
+          <div>
+            <span class="card-title">Scientific &amp; Lab Data Studio (Kimia, Farmasi, Biologi, Teknik)</span>
+            <p style="font-size:12px;color:var(--ink-2)">Seluruh hitungan statistik &amp; regresi 100% deterministik (0ms lokal + MathService server) — AI hanya menganalisis tren &amp; menyusun narasi Bab 4.</p>
+          </div>
+          <span class="badge b-ok">100% Deterministik</span>
+        </div>
+
+        <div class="grid-3" style="margin-bottom:12px">
+          <div class="field"><label for="labPreset">Preset Eksperimen</label>
+            <select class="select" id="labPreset">
+              <option value="kalibrasi">Kurva Kalibrasi &amp; Analitik (UV-Vis/AAS/HPLC)</option>
+              <option value="perlakuan">Uji Perlakuan &amp; Replikasi (One-Way ANOVA)</option>
+            </select>
+          </div>
+          <div class="field"><label for="labTitle">Judul Eksperimen</label><input class="input" id="labTitle" value="Kurva Kalibrasi Metilen Biru (UV-Vis 664 nm)"></div>
+          <div class="field"><label for="labCond">Kondisi &amp; Satuan</label><input class="input" id="labCond" value="pH 5, suhu 25 °C, pelarut akuades, n = 3"></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="labInputText">Data Pengukuran (Format per baris: <code>Label/Konsentrasi, R1, R2, R3</code>)</label>
+            <textarea class="textarea mono" id="labInputText" style="min-height:150px">2.0, 0.086, 0.088, 0.085
+5.0, 0.210, 0.208, 0.213
+10.0, 0.418, 0.415, 0.421
+15.0, 0.624, 0.629, 0.621
+20.0, 0.822, 0.829, 0.826</textarea>
+            <div class="row">
+              <button class="btn primary" id="btnLabCalc" type="button">Hitung Eksak (0 ms)</button>
+              <button class="btn navy" id="btnLabAnalyzeAi" type="button">Analisis AI &amp; Draf Bab 4</button>
+              <button class="btn" id="btnLabSave" type="button">Simpan ke Sheets</button>
+            </div>
+          </div>
+
+          <div class="card" style="background:var(--bg);padding:12px">
+            <div class="card-head" style="margin-bottom:6px"><b style="font-size:12.5px">Grafik Otomatis &amp; Metrik Eksak</b><button class="btn sm" id="btnLabToEditor" type="button">Kirim Tabel ke Editor</button></div>
+            <div class="grid-2" id="labKpiGrid" style="margin-bottom:8px"></div>
+            <div id="labSvgBox"></div>
+          </div>
+        </div>
+        <div id="labAiOut" style="margin-top:12px"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card" style="display:grid;gap:10px">
+          <span class="card-title">Analisis Awal Gambar Grafik / Spektrum (FTIR, XRD, UV-Vis — Gemini)</span>
+          <div class="row">
+            <input class="input" id="specFile" type="file" accept="image/*" style="flex:1">
+            <input class="input" id="specInfo" placeholder="Instrumen & sampel (mis. FTIR Fe2O3/SiO2)" style="flex:1">
+            <button class="btn primary" id="btnAnalyzeSpec" type="button">Baca Grafik</button>
+          </div>
+          <div id="specOut"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span class="card-title">Riwayat Data Eksperimen Tersimpan</span></div>
+          <div id="labSavedList" style="display:grid;gap:8px"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. RESEARCH GAP, SIMULASI SIDANG & CATATAN BIMBINGAN -->
+    <section class="page" id="page-riset">
+      <div class="grid-2" style="margin-bottom:14px">
+        <div class="card" style="display:grid;gap:10px;align-content:start">
+          <div class="card-head"><span class="card-title">Deteksi Research Gap &amp; Kontradiksi (Elicit/Scite)</span></div>
+          <div class="row">
+            <input class="input" id="gapTopic" placeholder="Topik riset Anda..." style="flex:1">
+            <button class="btn primary" id="btnRunGap" type="button">Analisis Pustaka (Min. 2 Ref)</button>
+          </div>
+          <div id="gapResultBox"></div>
+        </div>
+
+        <div class="card" style="display:grid;gap:10px;align-content:start">
+          <div class="card-head"><span class="card-title">Simulasi Penguji Sidang / Peer-Review (3 Agen ARS)</span></div>
+          <p style="font-size:12px;color:var(--ink-2)">Menilai naskah pada Editor dari 3 sudut (Penguji Metodologi, Editor Bahasa/EYD V, Reviewer Kebaruan) + cek benang merah Bab 1–5 + prediksi pertanyaan sidang.</p>
+          <button class="btn navy" id="btnRunSidang" type="button">Jalankan Simulasi Penguji Sidang</button>
+          <div id="sidangResultBox"></div>
+        </div>
+      </div>
+
+      <div class="card skill-card sinta" style="margin-bottom:14px;background:var(--surface)">
+        <div class="card-head" style="margin-bottom:4px">
+          <div>
+            <span class="card-title">Audit Kelayakan Jurnal SINTA 1–6 / ARJUNA (/sinta)</span>
+            <p style="font-size:12px;color:var(--ink-2)">Evaluasi kesiapan publikasi naskah di Editor berdasarkan rubrik ARJUNA Kemdiktisaintek (IMRAD, rasio pustaka primer/mutakhir, DOI, OJS &amp; plagiarisme).</p>
+          </div>
+          <span class="badge b-blue">Standar ARJUNA</span>
+        </div>
+        <div class="row">
+          <select class="select" id="selSintaTarget" style="width:200px" aria-label="Target Peringkat SINTA">
+            <option value="SINTA 1">Target: SINTA 1 (85–100 / Scopus)</option>
+            <option value="SINTA 2" selected>Target: SINTA 2 (70–84)</option>
+            <option value="SINTA 3">Target: SINTA 3 (60–69)</option>
+            <option value="SINTA 4">Target: SINTA 4 (50–59)</option>
+            <option value="SINTA 5">Target: SINTA 5 (40–49)</option>
+            <option value="SINTA 6">Target: SINTA 6 (30–39)</option>
+          </select>
+          <button class="btn primary" id="btnRunSinta" type="button">Audit Kesiapan SINTA 1–6 (/sinta)</button>
+        </div>
+        <div id="sintaResultBox"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Catatan Bimbingan Dosen Pembimbing</span>
+          <button class="btn sm primary" id="btnAddBim" type="button">+ Catatan Baru</button>
+        </div>
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead><tr><th>Tanggal</th><th>Bab</th><th>Masukan Pembimbing</th><th>Status</th><th>Tindak Lanjut</th><th>Aksi</th></tr></thead>
+            <tbody id="bimTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. PENGATURAN MULTI-AI -->
+    <section class="page" id="page-ai">
+      <div id="aiSetupContainer"></div>
+    </section>
+
+    <!-- 7. MIGRASI DATABASE (ADMIN — gas-migrasi-database) -->
+    <section class="page" id="page-migrasi">
+      <div class="card" style="display:grid;gap:12px">
+        <div class="card-head">
+          <div>
+            <span class="card-title">Migrasi &amp; Sinkronisasi Delta Database Spreadsheet</span>
+            <p style="font-size:12px;color:var(--ink-2)">Memindahkan data dari spreadsheet versi lama tanpa menyentuh atau mengubah spreadsheet lama. Pencocokan berbasis nama header &amp; upsert idempoten.</p>
+          </div>
+          <span class="badge b-ok">Read-Only Sumber</span>
+        </div>
+        <div class="row">
+          <input class="input mono" id="inMigSource" placeholder="Tempel URL atau ID Spreadsheet LAMA (akun Google yang sama)..." style="flex:1">
+          <button class="btn" id="btnMigDry" type="button">1. Pindai (Dry-Run)</button>
+          <button class="btn primary" id="btnMigRun" type="button">2. Jalankan Upsert / Delta-Sync</button>
+        </div>
+        <div id="migReportBox"></div>
+      </div>
+    </section>
+
+    <!-- 8. PANEL ADMIN (TIM, RAHASIA & LOG) -->
+    <section class="page" id="page-admin">
+      <div class="grid-2" style="margin-bottom:14px">
+        <div class="card" style="display:grid;gap:10px">
+          <div class="card-head"><span class="card-title">Konfigurasi Sistem &amp; Login Google (Script Properties)</span></div>
+          <div class="field"><label>GOOGLE_CLIENT_ID (OAuth Web Client ID)</label><input class="input mono" id="admClientId" placeholder="123456-abc.apps.googleusercontent.com"></div>
+          <div class="field"><label>APP_URL (URL GitHub Pages Anda)</label><input class="input mono" id="admAppUrl" placeholder="https://username.github.io/ai-academic-workspace"></div>
+          <div class="field"><label>ADMIN_EMAILS (pisahkan dengan koma)</label><input class="input" id="admEmails" placeholder="admin1@gmail.com, admin2@gmail.com"></div>
+          <div class="row">
+            <button class="btn primary" id="btnSaveRahasia" type="button">Simpan Konfigurasi</button>
+            <button class="btn" id="btnChangeDarurat" type="button">Ganti Sandi Darurat</button>
+            <button class="btn" id="btnFlushLogs" type="button">Flush Log ke Sheets</button>
+            <button class="btn" id="btnClearCache" type="button">Bersihkan Cache Server</button>
+          </div>
+        </div>
+
+        <div class="card" style="display:grid;gap:10px;align-content:start">
+          <div class="card-head">
+            <span class="card-title">Anggota Tim Tertutup (@gmail.com)</span>
+            <button class="btn sm primary" id="btnAddUser" type="button">+ Tambah Anggota</button>
+          </div>
+          <div class="tbl-wrap">
+            <table class="tbl">
+              <thead><tr><th>Email</th><th>Nama</th><th>Peran</th><th>Status</th><th>Aksi</th></tr></thead>
+              <tbody id="userTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script defer src="js/config.js?v=2.4.0-turbo2"></script>
+<script defer src="js/api.js?v=2.4.0-turbo2"></script>
+<script defer src="js/math-lab.js?v=2.4.0-turbo2"></script>
+<script defer src="js/ai-setup.js?v=2.4.0-turbo2"></script>
+<script defer src="js/app.js?v=2.4.0-turbo2"></script>
+</body>
+</html>

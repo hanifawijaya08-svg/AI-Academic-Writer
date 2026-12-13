@@ -1,0 +1,1210 @@
+/**
+ * app.js — Pengendali SPA 0ms AI Academic Workspace (gas-pro-api + gas-instant-ux-pro).
+ * Nol google.script.run · SWR localStorage · Optimistic UI · Anti-XSS Markdown + Kimia · Mode Demo.
+ */
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var $$ = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+  var esc = function (s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+
+  var STATE = {
+    me: null, config: null, ai: [], pustaka: [], templates: [], lab: [], gap: [], bimbingan: [], users: [], rahasia: {},
+    lastOutput: '', lastLabResult: null, lastSelStart: 0, lastSelEnd: 0, busy: false, aiWidget: null
+  };
+
+  /* ==================== TOAST, THEME & PERF ==================== */
+  var _toastTimer = null;
+  function toast(msg, kind) {
+    var t = $('toast');
+    t.textContent = String(msg || '');
+    t.className = 'toast show ' + (kind || '');
+    clearTimeout(_toastTimer);
+    _toastTimer = setTimeout(function () { t.classList.remove('show'); }, 3200);
+  }
+
+  function updatePerfBadge() {
+    var p = API.Perf.last();
+    if (!p) return;
+    $('perfBadge').textContent = p.action + ' · ' + (p.cached ? '0 ms (cache)' : (p.total + ' ms (srv ' + p.server + ' ms)'));
+  }
+
+  function initTheme() {
+    var saved = localStorage.getItem('acw:theme') || 'light';
+    document.documentElement.setAttribute('data-theme', saved);
+    $('btnTheme').onclick = function () {
+      var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', cur);
+      try { localStorage.setItem('acw:theme', cur); } catch (e) { }
+    };
+  }
+
+  /* ==================== RENDERER MARKDOWN + KIMIA (ANTI-XSS) ==================== */
+  function renderInline(line) {
+    var s = esc(line);
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+    s = s.replace(/\*([^*]+)\*/g, '<i>$1</i>');
+    s = s.replace(/`([^`]+)`/g, '<code class="tag-mono">$1</code>');
+    s = s.replace(/([A-Za-z\)])_([0-9n]+)/g, '$1<sub>$2</sub>');
+    s = s.replace(/([A-Za-z0-9\)])\^([0-9+\-]+)/g, '$1<sup>$2</sup>');
+    s = s.replace(/\[(BUTUH REFERENSI:[^\]]+|CEK:[^\]]+|VERIFIKASI[^\]]+|DATA[^\]]+|LENGKAPI[^\]]+)\]/g, '<span class="warn-tag">[$1]</span>');
+    return s;
+  }
+
+  function renderMd(md) {
+    var lines = String(md || '').split(/\r?\n/), out = [], inUl = false;
+    lines.forEach(function (raw) {
+      var t = raw.trim();
+      if (!t) { if (inUl) { out.push('</ul>'); inUl = false; } return; }
+      if (/^[-*]\s+/.test(t)) {
+        if (!inUl) { out.push('<ul>'); inUl = true; }
+        out.push('<li>' + renderInline(t.replace(/^[-*]\s+/, '')) + '</li>');
+        return;
+      }
+      if (inUl) { out.push('</ul>'); inUl = false; }
+      if (/^###\s+/.test(t)) out.push('<h3>' + renderInline(t.replace(/^###\s+/, '')) + '</h3>');
+      else if (/^##\s+/.test(t)) out.push('<h2>' + renderInline(t.replace(/^##\s+/, '')) + '</h2>');
+      else if (/^#\s+/.test(t)) out.push('<h1>' + renderInline(t.replace(/^#\s+/, '')) + '</h1>');
+      else if (/^>\s+/.test(t)) out.push('<blockquote style="border-left:3px solid var(--amber);padding:4px 10px;background:var(--amber-soft);color:var(--amber-ink);margin:6px 0;font-size:12px">' + renderInline(t.replace(/^>\s+/, '')) + '</blockquote>');
+      else out.push('<p>' + renderInline(t) + '</p>');
+    });
+    if (inUl) out.push('</ul>');
+    return out.join('');
+  }
+
+  async function runBusy(btn, fn) {
+    if (STATE.busy) { toast('Tunggu proses sebelumnya selesai.', 'warn'); return; }
+    STATE.busy = true;
+    var orig = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Memproses...'; }
+    try { return await fn(); }
+    finally {
+      STATE.busy = false;
+      if (btn) { btn.disabled = false; btn.innerHTML = orig; }
+      updatePerfBadge();
+    }
+  }
+
+  /* ==================== MODE DEMO LOKAL (TANPA BACKEND) ==================== */
+  window.DemoApi = function (action, d, opts) {
+    var wrapSesudah = function (res) {
+      if (res && res.success && opts && Array.isArray(opts.sesudah) && opts.sesudah.length) {
+        res.sesudah = opts.sesudah.map(function (q) {
+          var a = Array.isArray(q) ? q[0] : q.action;
+          return window.DemoApi(a, Array.isArray(q) ? (q[1] || {}) : (q.data || {}));
+        });
+      }
+      return res;
+    };
+    var demoRefs = STATE.pustaka.length ? STATE.pustaka : [
+      { ID_Ref: 'REF-001', CiteKey: 'Sari2024', DOI: '10.1016/j.ijc.2024.108123', Judul: 'Sintesis Katalis Fe2O3/SiO2 untuk Degradasi Fotokatalitik Metilen Biru', Penulis: 'Sari, D., & Pratama, R.', Tahun: '2024', Jurnal_Penerbit: 'Indonesian Journal of Chemistry', Volume_Issue_Hal: 'Vol. 24(1) pp. 45-58', Status_Verifikasi: 'CrossRef', Tag: 'Kimia-Lab', Ringkasan: 'Optimum pada pH 5 dengan efisiensi 91,85%.' },
+      { ID_Ref: 'REF-002', CiteKey: 'Pratama2023', DOI: '10.1021/acs.iecr.2023.8841', Judul: 'Effect of Acidic Media on Methylene Blue Adsorption Kinetics', Penulis: 'Pratama, R., & Nugroho, A.', Tahun: '2023', Jurnal_Penerbit: 'Ind. Eng. Chem. Res.', Volume_Issue_Hal: 'Vol. 62(4) pp. 1120-1131', Status_Verifikasi: 'OpenAlex', Tag: 'Adsorpsi', Ringkasan: 'Menunjukkan penurunan adsorpsi pada pH < 4.' }
+    ];
+    var demoTpls = STATE.templates.length ? STATE.templates : [
+      { ID_Template: 'TPL-001', Nama_Template: 'Pedoman Skripsi Sains / Kimia (Standar)', Rumpun_Ilmu: 'Sains/Kimia-Lab', Gaya_Sitasi: 'ACS', Font: 'Times New Roman', Ukuran_Font: '12', Spasi: '1.5', Margin_Cm: '4-3-4-3', Batas_Abstrak_Kata: '250', Aktif: 'Ya', Profil_Aturan_JSON: '{"nama_template":"Pedoman Skripsi Kimia","aturan_sitasi":{"gaya":"ACS","min_jumlah_referensi":20}}' }
+    ];
+    var demoAi = STATE.ai.length ? STATE.ai : [
+      { id: 'AI-001', penyedia: 'Google Gemini', model: 'gemini-flash-latest', urutan: 1, aktif: true, jenis: 'gemini', preset: 'gemini', punyaKunci: true, sumberKunci: 'Tim', kunci: 'AIza••••••8xQ', hariIni: 12, berhasil: 12, gagal: 0, rataMs: 780, kunciUrl: 'https://aistudio.google.com/apikey' },
+      { id: 'AI-002', penyedia: 'Groq', model: 'llama-3.3-70b-versatile', urutan: 2, aktif: true, jenis: 'openai', preset: 'groq', punyaKunci: true, sumberKunci: 'Pribadi', kunci: 'gsk_••••••4kM', hariIni: 4, berhasil: 4, gagal: 0, rataMs: 490, kunciUrl: 'https://console.groq.com/keys' },
+      { id: 'AI-003', penyedia: 'OpenRouter', model: 'openrouter/free', urutan: 3, aktif: true, jenis: 'openai', preset: 'openrouter', punyaKunci: false, sumberKunci: '', kunci: '', hariIni: 0, berhasil: 0, gagal: 0, rataMs: 0, kunciUrl: 'https://openrouter.ai/settings/keys' },
+      { id: 'AI-004', penyedia: 'Mistral', model: 'mistral-small-latest', urutan: 4, aktif: false, jenis: 'openai', preset: 'mistral', punyaKunci: false, sumberKunci: '', kunci: '', hariIni: 0, berhasil: 0, gagal: 0, rataMs: 0, kunciUrl: 'https://console.mistral.ai/api-keys' }
+    ];
+    if (action === 'bootstrap') {
+      return { success: true, ms: 12, data: {
+        me: { email: 'demo@tim-riset.id', nama: 'Peneliti Demo (Admin)', role: 'ADMIN' },
+        config: { app: 'AI Academic Workspace', versi: '2.4.0-turbo2', settings: { CATATAN_ETIKA: 'Mode Demo Lokal aktif — hubungkan GAS_URL di js/config.js untuk koneksi server nyata.' } },
+        ai: demoAi, pustaka: demoRefs, templates: demoTpls, lab: STATE.lab, gap: STATE.gap,
+        bimbingan: STATE.bimbingan.length ? STATE.bimbingan : [{ ID_Catatan: 'BIM-001', Tanggal: '2026-12-10', Bab: 'Bab 3', Masukan_Pembimbing: 'Lengkapi kemurnian reagen H2SO4 dan merek instrumen UV-Vis.', Status: 'Proses', Tindak_Lanjut: 'Sedang ditambahkan di sub-bab 3.2' }],
+        users: [{ ID_User: 'USR-001', Email: 'demo@tim-riset.id', Nama: 'Peneliti Demo', Peran: 'ADMIN', Status: 'Aktif' }],
+        rahasia: { GOOGLE_CLIENT_ID: { ada: false, nilai: '' }, APP_URL: { ada: false, nilai: '' }, ADMIN_EMAILS: { ada: true, nilai: 'demo@tim-riset.id' } }
+      } };
+    }
+    if (action === 'ai.list') return { success: true, ms: 5, data: demoAi };
+    if (action === 'ai.katalog') return { success: true, ms: 3, data: { kebutuhan: 'teks', urutan: ['gemini', 'groq', 'openrouter', 'mistral'], preset: { gemini: { penyedia: 'Google Gemini', model: [{ id: 'gemini-flash-latest', ket: 'Flash terbaru', gambar: true }] }, groq: { penyedia: 'Groq', model: [{ id: 'llama-3.3-70b-versatile', ket: 'Llama 3.3 70B', gambar: false }] }, openrouter: { penyedia: 'OpenRouter', model: [{ id: 'openrouter/free', ket: 'Gratis', gambar: true, gratis: true }] }, mistral: { penyedia: 'Mistral', model: [{ id: 'mistral-small-latest', ket: 'Small terbaru', gambar: true }] } } } };
+    if (action === 'ai.uji') return { success: true, ms: 420, message: 'Mode Demo: koneksi simulasi berhasil (420 ms).' };
+    if (action === 'coach.diagnosa') return { success: true, ms: 380, data: { diagnosa: { skor_kesehatan: 84, tahap_naskah: 'Revisi & Sitasi', ringkasan_2_kalimat: 'Struktur Bab 3 sudah rapi dengan notasi kimia tepat. Lengkapi merek instrumen UV-Vis dan sinkronkan Daftar Pustaka.', rekomendasi_aksi: [{ prioritas: 1, tingkat: 'Penting', masalah: 'Merek instrumen UV-Vis belum tertulis di Bab 3.', label_tombol: 'Audit Template', target_skill_id: 'TEMPLATE_ANALYZER' }, { prioritas: 2, tingkat: 'Penting', masalah: 'Periksa kesesuaian sitasi naskah terhadap 2 referensi Pustaka.', label_tombol: 'Audit Sitasi', target_skill_id: 'CITATION_AUDITOR' }] } } };
+    if (action === 'skill.run') return { success: true, ms: 480, data: { skillId: d.skillId, penyedia: 'Demo AI', model: 'gemini-flash-latest', sumberKunci: 'Demo', teks: '### ' + (d.title || d.topic || 'Hasil Simulasi ' + d.skillId) + '\n\nEfisiensi degradasi metilen biru meningkat signifikan pada pH 5 mencapai **91,85 ± 0,74%** menggunakan katalis Fe_2O_3/SiO_2 dalam media H_2SO_4 0,1 M (Sari et al., 2024). Penjelasan muatan permukaan katalis perlu ditambahkan [BUTUH REFERENSI: PZC Fe2O3].\n\n> *Catatan Etika: Hasil simulasi Mode Demo — hubungkan backend GAS untuk pemrosesan AI nyata.*' } };
+    if (action === 'ref.lookupDoi') return { success: true, ms: 210, data: { CiteKey: 'Contoh2024', DOI: d.doi, Judul: 'Metadata Terverifikasi CrossRef (Simulasi Demo)', Penulis: 'Wijaya, H., & Santoso, B.', Tahun: '2024', Jurnal_Penerbit: 'Journal of Applied Chemistry', Volume_Issue_Hal: 'Vol. 18(2)', Status_Verifikasi: 'CrossRef' }, message: 'Metadata CrossRef (Demo).' };
+    if (action === 'ref.searchOpenAlex') return { success: true, ms: 260, data: demoRefs, message: '2 hasil literatur (Demo).' };
+    if (action === 'ref.simpan') { var r = Object.assign({ ID_Ref: 'REF-00' + (demoRefs.length + 1) }, d); STATE.pustaka.push(r); return wrapSesudah({ success: true, data: r, message: 'Referensi disimpan (Demo).' }); }
+    if (action === 'ref.auditSitasi') return { success: true, data: { totalSitasiUnik: 2, terverifikasi: ['(Sari et al., 2024)'], sitasiYatimBelumDiPustaka: ['(Pratama & Nugroho, 2023)'], pustakaBelumDisitasi: [] }, message: '1 sitasi yatim terdeteksi (Demo).' };
+    if (action === 'ref.formatBib') return { success: true, data: { style: d.style || 'APA 7th', count: demoRefs.length, markdown: demoRefs.map(function (x) { return x.Penulis + ' (' + x.Tahun + '). ' + x.Judul + '. *' + x.Jurnal_Penerbit + '*. https://doi.org/' + x.DOI; }).join('\n\n') } };
+    if (action === 'tpl.audit') return { success: true, data: { laporan: { skor_kepatuhan: 86, ringkasan: 'Format dasar sesuai pedoman Kimia; lengkapi kemurnian reagen & uji ANOVA di Bab 3.', prioritas_perbaikan_top5: ['Tambahkan merek & tipe spektrofotometer UV-Vis', 'Pastikan >=80% referensi 5 tahun terakhir', 'Gunakan gaya sitasi ACS secara konsisten'] } } };
+    if (action === 'lab.analisa') return { success: true, data: { analisa: { audit_kualitas_data: { status: 'Layak Analisis', catatan_kelengkapan: ['Replikasi n=3 lengkap', 'Nol outlier terdeteksi'] }, rekomendasi_analisis: { uji_statistik_disarankan: 'One-Way ANOVA + Tukey HSD', jenis_grafik_disarankan: 'Kurva regresi linier & diagram batang Mean ± SD' }, draf_narasi_bab4_markdown: '### 4.1 Validasi Kurva Kalibrasi\nKurva kalibrasi menunjukkan linearitas sangat baik dengan **R^2 = ' + (d.mathResult && d.mathResult.regresi ? d.mathResult.regresi.rSquared : '0,9984') + '** dan presisi RSD <= 1,43% (Sari et al., 2024). [VERIFIKASI LITERATUR: batas linearitas ICH Q2(R1)].' } } };
+    if (action === 'gap.analisa') return { success: true, data: { hasil: { ringkasan_lanskap: 'Studi terdahulu berfokus pada efisiensi degradasi pada pH asam hingga netral dengan perbedaan mekanisme adsorpsi.', celah_penelitian: [{ judul_gap: 'Minimnya pengujian stabilitas siklus ulang (reusability) Fe2O3/SiO2 pada air limbah riil', bukti_dari_pustaka: 'Sari2024 dan Pratama2023 hanya menguji larutan sintetis.', saran_rumusan_masalah: 'Bagaimana stabilitas katalis Fe2O3/SiO2 selama 5 siklus regenerasi pada matriks limbah tekstil nyata?' }] } } };
+    if (action === 'sidang.simulasi') return { success: true, data: { evaluasi: { skor_keseluruhan: 88, ringkasan_eksekutif: 'Naskah memiliki alur metodologi kuat dan konsisten.', evaluasi_3_agen: { penguji_metodologi: { skor: 89, kelemahan_kritis: ['Belum mencantumkan kontrol gelap (dark adsorption)'] }, editor_bahasa_jurnal: { skor: 91, kelemahan_kritis: ['Beberapa kalimat masih >38 kata'] }, reviewer_kebaruan: { skor: 84, kelemahan_kritis: ['Pertegas kebaruan dibanding Sari2024'] } }, prediksi_pertanyaan_sidang: [{ penguji: 'Metodologi', tingkat_kesulitan: 'Sulit', pertanyaan: 'Mengapa variasi pH dibatasi 3-9 dan bagaimana pengaruh PZC Fe2O3 terhadap adsorpsi?', panduan_jawaban: 'Jelaskan titik muatan nol (PZC) Fe2O3 sekitar pH 6-7 dan stabilitas struktur metilen biru.' }] } } };
+    if (action === 'bim.simpan') { var b = Object.assign({ ID_Catatan: 'BIM-00' + (STATE.bimbingan.length + 1) }, d); STATE.bimbingan.push(b); return wrapSesudah({ success: true, data: b, message: 'Catatan bimbingan disimpan (Demo).' }); }
+    if (action === 'migrasi.pindai') return { success: true, data: { sumberNama: 'Database_Lama_Demo', dryRun: true, laporan: [{ sheet: 'Pustaka_Referensi', sourceCount: 12, inserted: 10, updated: 2, skipped: 0, status: 'Siap (Dry-Run)' }, { sheet: 'Catatan_Bimbingan', sourceCount: 5, inserted: 5, updated: 0, skipped: 0, status: 'Siap (Dry-Run)' }] }, message: 'Dry-Run selesai (Demo).' };
+    if (action === 'sinta.audit') {
+      return { success: true, ms: 340, data: {
+        metrics: { totalKataNaskah: 540, totalReferensiPustaka: demoRefs.length, persenPustakaPrimer: 100, persenMutakhir5Tahun: 100, persenMemilikiDOI: 100, skorKelengkapanIMRAD: 60 },
+        laporan: {
+          skor_arjuna: 74, prediksi_level: 'SINTA 2', target_disarankan: d.targetLevel || 'SINTA 2',
+          ringkasan_eksekutif: 'Rasio pustaka primer (100%) dan DOI aktif memenuhi kriteria SINTA 2. Lengkapi Abstrak dual-bahasa (ID+EN) dan Bab 4-5 agar struktur IMRAD mencapai 100%.',
+          skor_dimensi: { kebaruan_novelty: 78, kedalaman_metode: 82, hasil_pembahasan: 66, mutu_referensi_doi: 86, sistematika_imrad_ojs: 64 },
+          checklist_ojs: [
+            { kriteria: 'Rasio Referensi Primer & DOI CrossRef', status: 'Siap', bukti: '100% referensi memiliki DOI terverifikasi.', saran: 'Tambahkan hingga minimal 15-20 pustaka mutakhir (<=5 tahun).' },
+            { kriteria: 'Abstrak ID + EN (150-250 kata) & Kata Kunci', status: 'Belum Ada', bukti: 'Abstrak belum terdeteksi di naskah Editor.', saran: 'Jalankan Generator Abstrak di tab Edit.' },
+            { kriteria: 'Struktur IMRAD & Replikabilitas Metode', status: 'Perlu Perbaikan', bukti: 'Bab 3 lengkap, Bab 4-5 belum tersedia.', saran: 'Sisipkan hasil deterministik Data Lab ke Bab 4.' }
+          ],
+          rencana_naik_peringkat: [
+            { prioritas: 1, aksi: 'Tambahkan Abstrak ID+EN dan 3-5 kata kunci sesuai kaidah OJS.', dampak_skor: '+8 poin ARJUNA' },
+            { prioritas: 2, aksi: 'Lengkapi Bab 4 (Hasil & Pembahasan) + uji statistik ANOVA & bandingkan dengan 5 studi Scopus terbaru.', dampak_skor: '+10 poin (menuju SINTA 1)' }
+          ],
+          catatan_plagiarisme: 'Wajib uji kemiripan Turnitin/iThenticate (<15-20%) sebelum submit OJS.'
+        }
+      }, message: 'Audit SINTA 1-6 / ARJUNA selesai (Demo).' };
+    }
+    if (action === 'humanizer.proses') {
+      var raw = String(d.text || '');
+      var scan = {
+        totalKata: raw.trim() ? raw.trim().split(/\s+/).length : 0,
+        variasiRitmeCV: 0.24, skorAlamiAwal: 68, totalPolaTerdeteksi: 3,
+        temuan: [
+          { kategori: 'Kosakata Klise AI (EN/ID)', jumlah: 2, contoh: ['krusial', 'komprehensif'] },
+          { kategori: 'Pembuka Basa-basi', jumlah: 1, contoh: ['Penting untuk dicatat bahwa'] }
+        ]
+      };
+      if (d.auditOnly) return { success: true, ms: 2, data: { scan: scan, hasil: null }, message: 'Pemindaian pola AI selesai (0 ms).' };
+      var teksHasil = raw.replace(/penting untuk dicatat bahwa\s*/gi, '').replace(/krusial/gi, 'utama').replace(/komprehensif/gi, 'menyeluruh');
+      if (teksHasil === raw) teksHasil = raw + ' (Kalimat telah disunting agar ritme lebih alami dan lugas tanpa mengubah angka, rumus kimia, maupun sitasi.)';
+      return { success: true, ms: 310, data: {
+        scan: scan, teks: teksHasil, penyedia: 'Demo AI', model: 'gemini-flash-latest',
+        hasil: {
+          skor_alami_sebelum: 68, skor_alami_sesudah: 91,
+          pola_ai_dibersihkan: [
+            { kategori: 'Kosakata Klise AI', contoh_asli: 'krusial / komprehensif', perbaikan: 'utama / menyeluruh' },
+            { kategori: 'Ritme Kalimat', contoh_asli: 'Panjang kalimat seragam', perbaikan: 'Variasi klausa singkat dan majemuk EYD V' }
+          ],
+          teks_hasil: teksHasil,
+          catatan_editor: 'Seluruh angka, satuan, rumus kimia, dan sitasi dipertahankan 100% utuh.'
+        }
+      }, message: 'Humanizer selesai (Demo).' };
+    }
+    if (action === 'sistem.bersihkanCache') return { success: true, ms: 15, data: { cleared: true }, message: 'Cache server L1 & L2 dibersihkan (Demo).' };
+    return wrapSesudah({ success: true, message: 'Aksi ' + action + ' dijalankan dalam Mode Demo Lokal.' });
+  };
+
+  /* ==================== ROUTER SPA 0ms + PENJAGA SEQ (TURBO2 §4.5) ==================== */
+  var _navSeq = 0;
+  var ROUTE_PREFETCH = {
+    pustaka: [['ref.list', {}]],
+    template: [['tpl.list', {}]],
+    lab: [['lab.list', {}]],
+    riset: [['gap.list', {}], ['bim.list', {}]],
+    ai: [['ai.list', {}], ['ai.katalog', {}]],
+    admin: [['user.list', {}], ['rahasia.list', {}]]
+  };
+
+  function navigate(route) {
+    _navSeq++;
+    var target = $('page-' + route) ? route : 'workspace';
+    $$('.page').forEach(function (p) { p.classList.toggle('active', p.id === 'page-' + target); });
+    $$('.nav-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.route === target); });
+    if (location.hash !== '#/' + target) history.replaceState(null, '', '#/' + target);
+    if (target === 'ai' && STATE.aiWidget) STATE.aiWidget.muat(STATE.ai);
+  }
+
+  function switchSbTab(tab) {
+    $$('.sb-tab').forEach(function (b) {
+      var on = b.dataset.sbtab === tab;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    $$('.sb-pane').forEach(function (p) { p.classList.toggle('active', p.id === 'sb-' + tab); });
+  }
+
+  /* ==================== HYDRATE DATA & RENDERERS ==================== */
+  function hydrate(boot) {
+    STATE.me = boot.me || STATE.me;
+    STATE.config = boot.config || STATE.config;
+    STATE.ai = boot.ai || [];
+    STATE.pustaka = boot.pustaka || [];
+    STATE.templates = boot.templates || [];
+    STATE.lab = boot.lab || [];
+    STATE.gap = boot.gap || [];
+    STATE.bimbingan = boot.bimbingan || [];
+    STATE.users = boot.users || [];
+    STATE.rahasia = boot.rahasia || {};
+
+    var isAdmin = STATE.me && STATE.me.role === 'ADMIN';
+    $$('.admin-only').forEach(function (el) { el.hidden = !isAdmin; });
+    if (STATE.config && STATE.config.settings && STATE.config.settings.CATATAN_ETIKA) {
+      $('ethicsText').textContent = STATE.config.settings.CATATAN_ETIKA;
+    }
+    if (STATE.config && STATE.config.defaultDocsId && !$('wsDocUrl').value) {
+      $('wsDocUrl').value = STATE.config.defaultDocsId;
+    }
+
+    renderTopAi();
+    renderRefs();
+    renderTemplates();
+    renderLabSaved();
+    renderBimbingan();
+    renderUsers();
+    renderRahasia();
+    renderHistory();
+
+    if (!STATE.aiWidget) {
+      STATE.aiWidget = AiSetup.pasang($('aiSetupContainer'), {
+        isAdmin: isAdmin,
+        api: API.call,
+        toast: toast,
+        saatBerubah: function () { refreshBootstrap(true); }
+      });
+    }
+  }
+
+  function renderTopAi() {
+    var active = STATE.ai.find(function (p) { return p.aktif && p.punyaKunci && !p.dingin; }) || STATE.ai.find(function (p) { return p.aktif && p.punyaKunci; });
+    if (active) {
+      $('topAiDot').className = 'dot';
+      $('topAiLabel').textContent = active.penyedia + ' · ' + active.model + ' (' + (active.sumberKunci || 'Aktif') + ')';
+    } else {
+      $('topAiDot').className = 'dot warn';
+      $('topAiLabel').textContent = 'Set Kunci AI';
+    }
+  }
+
+  function renderRefs() {
+    var q = ($('refSearch').value || '').toLowerCase();
+    var filtered = STATE.pustaka.filter(function (r) {
+      return !q || (r.CiteKey + ' ' + r.Judul + ' ' + r.Penulis + ' ' + r.DOI + ' ' + r.Tag).toLowerCase().indexOf(q) > -1;
+    });
+    $('cntRef').textContent = STATE.pustaka.length;
+    $('chkLibCnt').textContent = STATE.pustaka.length;
+    $('refTableBody').innerHTML = filtered.length ? filtered.map(function (r) {
+      var bc = r.Status_Verifikasi === 'CrossRef' || r.Status_Verifikasi === 'OpenAlex' ? 'b-ok' : 'b-amber';
+      return '<tr><td><span class="tag-mono">' + esc(r.CiteKey) + '</span></td>' +
+        '<td><b>' + esc(r.Judul) + '</b><div style="font-size:11.5px;color:var(--ink-2)">' + esc(r.Penulis) + (r.Jurnal_Penerbit ? ' · ' + esc(r.Jurnal_Penerbit) : '') + '</div>' +
+        (r.DOI ? '<div class="mono" style="font-size:11px;color:var(--muted)">DOI: ' + esc(r.DOI) + '</div>' : '') + '</td>' +
+        '<td class="mono">' + esc(r.Tahun) + '</td>' +
+        '<td><span class="badge ' + bc + '">' + esc(r.Status_Verifikasi || 'Manual') + '</span></td>' +
+        '<td><div class="row"><button class="btn sm" data-insref="' + esc(r.CiteKey) + '">Sisip</button><button class="btn sm danger" data-delref="' + esc(r.ID_Ref) + '">Hapus</button></div></td></tr>';
+    }).join('') : '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:20px">Belum ada referensi. Tambah via DOI CrossRef atau cari di OpenAlex di atas.</td></tr>';
+  }
+
+  function renderTemplates() {
+    $('cntTpl').textContent = STATE.templates.length;
+    var active = STATE.templates.find(function (t) { return t.Aktif === 'Ya'; });
+    $('activeTplBadge').textContent = active ? ('Template: ' + active.Nama_Template) : 'Template: Bawaan';
+    $('tplListContainer').innerHTML = STATE.templates.length ? STATE.templates.map(function (t) {
+      return '<div class="card" style="padding:10px 12px;background:var(--bg);display:flex;justify-content:space-between;align-items:center;gap:8px">' +
+        '<div><b>' + esc(t.Nama_Template) + '</b> ' + (t.Aktif === 'Ya' ? '<span class="badge b-ok">Aktif</span>' : '') +
+        '<div style="font-size:11.5px;color:var(--ink-2)">' + esc(t.Rumpun_Ilmu) + ' · Sitasi ' + esc(t.Gaya_Sitasi) + ' · ' + esc(t.Font) + ' ' + esc(t.Ukuran_Font) + 'pt · Spasi ' + esc(t.Spasi) + '</div></div>' +
+        '<div class="row">' + (t.Aktif !== 'Ya' ? '<button class="btn sm primary" data-acttpl="' + esc(t.ID_Template) + '">Aktifkan</button>' : '') +
+        '<button class="btn sm danger" data-deltpl="' + esc(t.ID_Template) + '">Hapus</button></div></div>';
+    }).join('') : '<p style="color:var(--muted);font-size:12.5px">Belum ada template tersimpan.</p>';
+  }
+
+  function renderLabSaved() {
+    $('labSavedList').innerHTML = STATE.lab.length ? STATE.lab.map(function (l) {
+      return '<div class="card" style="padding:10px 12px;background:var(--bg);display:flex;justify-content:space-between;align-items:center;gap:8px">' +
+        '<div><b>' + esc(l.Judul_Eksperimen) + '</b><div style="font-size:11.5px;color:var(--ink-2)">' + esc(l.Preset_Tipe) + ' · ' + esc(l.Rumpun_Ilmu) + '</div></div>' +
+        '<button class="btn sm danger" data-dellab="' + esc(l.ID_Data) + '">Hapus</button></div>';
+    }).join('') : '<p style="color:var(--muted);font-size:12.5px">Belum ada data eksperimen tersimpan.</p>';
+  }
+
+  function renderBimbingan() {
+    $('bimTableBody').innerHTML = STATE.bimbingan.length ? STATE.bimbingan.map(function (b) {
+      var sc = b.Status === 'Selesai' ? 'b-ok' : (b.Status === 'Proses' ? 'b-blue' : 'b-amber');
+      return '<tr><td class="mono">' + esc(b.Tanggal) + '</td><td><b>' + esc(b.Bab) + '</b></td><td>' + esc(b.Masukan_Pembimbing) + '</td>' +
+        '<td><span class="badge ' + sc + '">' + esc(b.Status) + '</span></td><td>' + esc(b.Tindak_Lanjut || '-') + '</td>' +
+        '<td><button class="btn sm danger" data-delbim="' + esc(b.ID_Catatan) + '">Hapus</button></td></tr>';
+    }).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:16px">Belum ada catatan bimbingan.</td></tr>';
+  }
+
+  function renderUsers() {
+    $('userTableBody').innerHTML = STATE.users.map(function (u) {
+      return '<tr><td class="mono">' + esc(u.Email) + '</td><td>' + esc(u.Nama) + '</td><td><span class="badge b-blue">' + esc(u.Peran) + '</span></td>' +
+        '<td><span class="badge ' + (u.Status === 'Aktif' ? 'b-ok' : 'b-bad') + '">' + esc(u.Status) + '</span></td>' +
+        '<td><button class="btn sm danger" data-deluser="' + esc(u.ID_User) + '">Hapus</button></td></tr>';
+    }).join('');
+  }
+
+  function renderRahasia() {
+    if (STATE.rahasia.GOOGLE_CLIENT_ID) $('admClientId').value = STATE.rahasia.GOOGLE_CLIENT_ID.nilai || '';
+    if (STATE.rahasia.APP_URL) $('admAppUrl').value = STATE.rahasia.APP_URL.nilai || '';
+    if (STATE.rahasia.ADMIN_EMAILS) $('admEmails').value = STATE.rahasia.ADMIN_EMAILS.nilai || '';
+  }
+
+  /* ==================== RIWAYAT LOCALSTORAGE ==================== */
+  function saveHistory(title, text) {
+    try {
+      var list = JSON.parse(localStorage.getItem('acw:hist') || '[]');
+      list.unshift({ t: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }), title: title, text: text });
+      localStorage.setItem('acw:hist', JSON.stringify(list.slice(0, 10)));
+      renderHistory();
+    } catch (e) { }
+  }
+
+  function renderHistory() {
+    var list = [];
+    try { list = JSON.parse(localStorage.getItem('acw:hist') || '[]'); } catch (e) { }
+    $('historyList').innerHTML = list.length ? list.map(function (h, i) {
+      return '<div class="card" style="padding:8px 10px;background:var(--bg);display:grid;gap:4px">' +
+        '<div class="row" style="justify-content:space-between"><b style="font-size:12px">' + esc(h.title) + '</b><span class="mono" style="font-size:10.5px;color:var(--muted)">' + esc(h.t) + '</span></div>' +
+        '<div style="font-size:11.5px;color:var(--ink-2)">' + esc(h.text.slice(0, 90)) + '...</div>' +
+        '<button class="btn sm" data-openhist="' + i + '">Buka di Output</button></div>';
+    }).join('') : '<p style="font-size:12px;color:var(--muted)">Belum ada riwayat lokal.</p>';
+  }
+
+  function showOutput(title, text, meta) {
+    STATE.lastOutput = text || '';
+    $('aiOutputTitle').textContent = title || 'Hasil AI';
+    $('aiOutputMeta').textContent = meta || 'Terverifikasi';
+    $('aiOutputBody').innerHTML = renderMd(STATE.lastOutput) +
+      '<p style="font-size:11px;color:var(--muted);font-style:italic;margin-top:8px">Hasil AI — wajib diverifikasi ulang terhadap sumber literatur asli &amp; pembimbing.</p>';
+    $('aiOutputCard').hidden = false;
+    saveHistory(title, STATE.lastOutput);
+  }
+
+  async function refreshBootstrap(fresh) {
+    var main = document.querySelector('.main-wrap');
+    if (fresh && main) main.classList.add('is-reloading');
+    try {
+      await API.swr('bootstrap', 'bootstrap', {}, {
+        fresh: !!fresh, ttl: 30000,
+        onData: function (data) { hydrate(data); }
+      });
+    } finally {
+      if (main) main.classList.remove('is-reloading');
+      updatePerfBadge();
+    }
+  }
+
+  /** §3.10 gas-scale-turbo2: Simpan/Hapus + baca ulang bootstrap dalam 1 eksekusi (_sesudah). */
+  async function writeSync(action, payload) {
+    var r = await API.call(action, payload, { sesudah: [['bootstrap', {}]] });
+    if (r && r.success) {
+      if (r.sesudah && r.sesudah[0] && r.sesudah[0].success && r.sesudah[0].data) {
+        API.Store.set('bootstrap', r.sesudah[0].data);
+        hydrate(r.sesudah[0].data);
+        updatePerfBadge();
+      } else {
+        await refreshBootstrap(true);
+      }
+    }
+    return r;
+  }
+
+  window.__ACW = {
+    $: $, $$: $$, esc: esc, STATE: STATE, toast: toast, renderMd: renderMd, runBusy: runBusy,
+    navigate: navigate, switchSbTab: switchSbTab, hydrate: hydrate, showOutput: showOutput,
+    renderRefs: renderRefs, renderTemplates: renderTemplates, renderBimbingan: renderBimbingan,
+    renderHistory: renderHistory, refreshBootstrap: refreshBootstrap, writeSync: writeSync,
+    initTheme: initTheme, ROUTE_PREFETCH: ROUTE_PREFETCH, updatePerfBadge: updatePerfBadge
+  };
+})();
+
+/* ==================== PART 2: EVENT HANDLERS & INIT ==================== */
+(function () {
+  'use strict';
+  var A = window.__ACW;
+  var $ = A.$, $$ = A.$$, esc = A.esc, STATE = A.STATE, toast = A.toast;
+
+  function updateEditorStats() {
+    var ta = $('docEditor'), v = ta.value || '';
+    var words = v.trim() ? v.trim().split(/\s+/).length : 0;
+    var sel = v.slice(ta.selectionStart, ta.selectionEnd);
+    var selWords = sel.trim() ? sel.trim().split(/\s+/).length : 0;
+    STATE.lastSelStart = ta.selectionStart;
+    STATE.lastSelEnd = ta.selectionEnd;
+    $('statWords').textContent = words + ' kata';
+    $('statSel').textContent = selWords + ' kata';
+    $('statChars').textContent = v.length.toLocaleString('id-ID');
+  }
+
+  function getSelectedInEditor() {
+    var ta = $('docEditor');
+    return (ta.value || '').slice(ta.selectionStart, ta.selectionEnd).trim();
+  }
+
+  function enterApp(bootData) {
+    $('loginScreen').hidden = true;
+    $('appShell').hidden = false;
+    A.hydrate(bootData);
+    var route = (location.hash || '').replace(/^#\/?/, '') || 'workspace';
+    A.navigate(route);
+    if (typeof A.runLabCalcLocal === 'function') A.runLabCalcLocal();
+  }
+
+  function showLogin(msg) {
+    API.setSession('', '');
+    API.setDemoMode(false);
+    $('appShell').hidden = true;
+    $('loginScreen').hidden = false;
+    if (msg) toast(msg, 'warn');
+  }
+  window.onAuthExpired = showLogin;
+
+  /* ==================== LOGIN & GOOGLE OAUTH ==================== */
+  $('formLoginDarurat').onsubmit = function (e) {
+    e.preventDefault();
+    A.runBusy($('btnLoginSubmit'), async function () {
+      var r = await API.call('auth.loginDarurat', { username: $('inUser').value.trim(), password: $('inPass').value });
+      if (!r.success) { toast(r.message, 'bad'); return; }
+      API.setSession(r.data.token, r.data.me.email);
+      API.Store.set('bootstrap', r.data.bootstrap);
+      $('inPass').value = '';
+      toast(r.message, 'ok');
+      enterApp(r.data.bootstrap);
+    });
+  };
+
+  $('btnDemoMode').onclick = async function () {
+    API.setDemoMode(true);
+    API.setSession('demo-token', 'demo@tim-riset.id');
+    var r = await API.call('bootstrap', {});
+    toast('Mode Demo Lokal aktif — seluruh fitur UI siap dicoba.', 'ok');
+    enterApp(r.data);
+  };
+
+  $('btnLogout').onclick = async function () {
+    if (!API.isDemoMode()) await API.call('auth.logout', {});
+    API.Store.clearUser();
+    showLogin('Anda telah keluar.');
+  };
+
+  function setupGoogleLogin(clientId) {
+    if (!clientId) return;
+    $('googleBtnWrap').hidden = false;
+    var s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client';
+    s.async = true;
+    s.onload = function () {
+      if (!window.google || !google.accounts || !google.accounts.id) return;
+      google.accounts.id.initialize({
+        client_id: clientId,
+        callback: async function (resp) {
+          var r = await API.call('auth.loginGoogle', { idToken: resp.credential });
+          if (!r.success) { toast(r.message, 'bad'); return; }
+          API.setSession(r.data.token, r.data.me.email);
+          API.Store.set('bootstrap', r.data.bootstrap);
+          toast(r.message, 'ok');
+          enterApp(r.data.bootstrap);
+        }
+      });
+      google.accounts.id.renderButton($('googleSignInDiv'), { theme: 'outline', size: 'large', width: 320, text: 'signin_with' });
+    };
+    document.head.appendChild(s);
+  }
+
+  /* ==================== NAVIGASI 0ms ==================== */
+  $$('.nav-btn').forEach(function (b) { b.onclick = function () { A.navigate(b.dataset.route); }; });
+  $$('.sb-tab').forEach(function (b) { b.onclick = function () { A.switchSbTab(b.dataset.sbtab); }; });
+  $('topAiChip').onclick = function () { A.navigate('ai'); };
+  window.addEventListener('hashchange', function () {
+    if (!$('appShell').hidden) A.navigate((location.hash || '').replace(/^#\/?/, '') || 'workspace');
+  });
+
+  ['input', 'keyup', 'mouseup', 'select'].forEach(function (ev) {
+    $('docEditor').addEventListener(ev, updateEditorStats);
+  });
+
+  /* ==================== WORKSPACE: DOCS, COACH & 12 SKILL ==================== */
+  $('btnSampleDoc').onclick = function () {
+    $('docEditor').value =
+      'BAB 3. METODOLOGI PENELITIAN\n\n' +
+      '3.2 Preparasi Katalis Fe_2O_3/SiO_2 dan Uji Fotokatalitik\n' +
+      'Preparasi katalis dilakukan menggunakan metode impregnasi basah dengan prekursor Fe(NO_3)_3 (kemurnian >=99%, Merck) dan larutan H_2SO_4 0,1 M sebagai pengatur keasaman media (Sari et al., 2024).\n\n' +
+      'Pengujian aktivitas fotokatalitik dilakukan dengan memvariasikan pH larutan (pH 3, 5, 7, dan 9) serta konsentrasi awal metilen biru sebesar 10-50 mg/L di bawah iradiasi UV-Vis pada panjang gelombang 664 nm dengan tiga kali replikasi (Pratama & Nugroho, 2023).';
+    updateEditorStats();
+    toast('Contoh naskah skripsi Kimia dimuat ke Editor.', 'ok');
+  };
+
+  $('btnDocsRead').onclick = function () {
+    A.runBusy(this, async function () {
+      var r = await API.call('docs.baca', { docId: $('wsDocUrl').value.trim() });
+      if (!r.success) { toast(r.message, 'bad'); return; }
+      $('docEditor').value = r.data.text || '';
+      updateEditorStats();
+      toast(r.message, 'ok');
+    });
+  };
+
+  $('btnDocsExport').onclick = function () {
+    A.runBusy(this, async function () {
+      var r = await API.call('docs.ekspor', { docId: $('wsDocUrl').value.trim(), content: $('docEditor').value, title: $('inTopic').value.trim() || 'Draf Karya Ilmiah' });
+      if (!r.success) { toast(r.message, 'bad'); return; }
+      $('wsDocUrl').value = r.data.url || r.data.docId || '';
+      toast(r.message, 'ok');
+    });
+  };
+
+  $('btnSlidesCreate').onclick = function () {
+    A.runBusy(this, async function () {
+      var r = await API.call('slides.buat', { text: $('docEditor').value, title: $('inTopic').value.trim() || 'Slide Seminar' });
+      if (!r.success) { toast(r.message, 'bad'); return; }
+      toast(r.message, 'ok');
+      if (r.data && r.data.url) window.open(r.data.url, '_blank', 'noopener');
+    });
+  };
+
+  $('btnRunCoach').onclick = function () {
+    A.runBusy(this, async function () {
+      var r = await API.call('coach.diagnosa', {
+        text: $('docEditor').value, docId: $('wsDocUrl').value.trim(),
+        docType: $('selDocType').value, discipline: $('selDiscipline').value
+      });
+      if (!r.success) { toast(r.message, 'bad'); return; }
+      var dg = (r.data && r.data.diagnosa) || {};
+      var sc = Number(dg.skor_kesehatan) || 0;
+      $('coachScore').textContent = sc + '/100';
+      $('coachBar').style.width = Math.min(100, Math.max(0, sc)) + '%';
+      $('coachSummary').textContent = (dg.tahap_naskah ? '[' + dg.tahap_naskah + '] ' : '') + (dg.ringkasan_2_kalimat || '');
+      $('coachRecs').innerHTML = (dg.rekomendasi_aksi || []).slice(0, 4).map(function (rc) {
+        return '<div class="rec-row"><span>' + esc(rc.masalah) + '</span><button class="btn sm" data-jump="' + esc(rc.target_skill_id) + '">' + esc(rc.label_tombol || 'Buka') + '</button></div>';
+      }).join('');
+      toast('Diagnosis Research Coach selesai.', 'ok');
+    });
+  };
+
+  $('coachRecs').onclick = function (e) {
+    var b = e.target.closest('[data-jump]'); if (!b) return;
+    var id = b.dataset.jump;
+    if (id === 'TEMPLATE_ANALYZER') A.navigate('template');
+    else if (id === 'CITATION_AUDITOR') { A.switchSbTab('sitasi'); $('btnAuditSitasi').click(); }
+    else if (id === 'SCIENTIFIC_ANALYST') A.navigate('lab');
+    else if (id === 'REVIEWER_3AGENT') A.navigate('riset');
+    else if (id === 'EDITOR_EYD') { A.switchSbTab('edit'); $('btnCheckEyd').click(); }
+    else if (id === 'SINTA_AUDITOR') { A.navigate('riset'); $('btnRunSinta').click(); }
+    else if (id === 'HUMANIZER_ACADEMIC') { A.switchSbTab('edit'); $('btnScanAi').click(); }
+    else A.switchSbTab('tulis');
+  };
+
+  async function runSkill(btn, skillId, payload, title) {
+    await A.runBusy(btn, async function () {
+      var r = await API.call('skill.run', Object.assign({ skillId: skillId }, payload));
+      if (!r.success) { toast(r.message, 'bad'); return; }
+      A.showOutput(title, r.data.teks, (r.data.penyedia || '') + ' · ' + (r.data.ms || 0) + ' ms');
+      toast(r.message || 'Selesai!', 'ok');
+    });
+  }
+
+  $('btnOutline').onclick = function () {
+    var topic = $('inTopic').value.trim();
+    if (!topic) { toast('Isi Topik / Judul Penelitian dulu.', 'warn'); $('inTopic').focus(); return; }
+    runSkill(this, 'OUTLINE_PLANNER', {
+      topic: topic, docType: $('selDocType').value, discipline: $('selDiscipline').value,
+      notes: $('inInstr').value, context: $('chkUseCtx').checked ? $('docEditor').value.slice(0, 12000) : ''
+    }, 'Kerangka: ' + topic);
+  };
+
+  $('btnDraft').onclick = function () {
+    var title = $('inTopic').value.trim() || getSelectedInEditor();
+    if (!title) { toast('Isi Judul Sub-Bab atau blok judul pada Editor.', 'warn'); $('inTopic').focus(); return; }
+    runSkill(this, 'GUIDED_DRAFTER', {
+      title: title, instructions: $('inInstr').value, discipline: $('selDiscipline').value,
+      useLibrary: $('chkUseLib').checked, context: $('chkUseCtx').checked ? $('docEditor').value.slice(0, 20000) : ''
+    }, 'Draft Terbimbing: ' + title);
+  };
+
+  $('btnParaphrase').onclick = function () {
+    var sel = getSelectedInEditor();
+    if (sel.length < 20) { toast('Blok teks minimal 20 karakter pada Editor terlebih dahulu.', 'warn'); return; }
+    runSkill(this, 'PARAPHRASER', { text: sel, mode: $('selParaMode').value }, 'Parafrase (' + $('selParaMode').value + ')');
+  };
+
+  $('btnTranslate').onclick = function () {
+    var sel = getSelectedInEditor();
+    if (!sel) { toast('Blok teks pada Editor yang ingin diterjemahkan.', 'warn'); return; }
+    runSkill(this, 'TRANSLATOR_SCI', { text: sel, direction: $('selTransDir').value }, 'Terjemahan (' + $('selTransDir').value + ')');
+  };
+
+  $('btnCheckEyd').onclick = function () {
+    var txt = A.getSelectedInEditor() || $('docEditor').value.trim();
+    if (txt.length < 20) { toast('Masukkan teks di Editor minimal 20 karakter.', 'warn'); return; }
+    runSkill(this, 'EDITOR_EYD', { text: txt, scope: getSelectedInEditor() ? 'Teks Terblok' : 'Naskah Penuh' }, 'Audit EYD V & Konsistensi');
+  };
+
+  $('btnAbstract').onclick = function () {
+    var txt = $('docEditor').value.trim();
+    if (txt.length < 100) { toast('Masukkan naskah minimal 100 karakter di Editor.', 'warn'); return; }
+    runSkill(this, 'ABSTRACT_BUILDER', { text: txt }, 'Abstrak ID & EN + Keywords');
+  };
+
+  $('btnFormatCite').onclick = function () {
+    var raw = $('inRawRefs').value.trim();
+    if (!raw) { toast('Tempel DOI atau referensi mentah terlebih dahulu.', 'warn'); return; }
+    runSkill(this, 'CITATION_HELPER', { rawRefs: raw, style: $('selCiteStyle').value }, 'Sitasi ' + $('selCiteStyle').value);
+  };
+
+  $('btnAuditSitasi').onclick = function () {
+    A.runBusy(this, async function () {
+      var r = await API.call('ref.auditSitasi', { text: $('docEditor').value });
+      if (!r.success) { toast(r.message, 'bad'); return; }
+      var d = r.data;
+      var md = '### Laporan Citation Auditor\n' +
+        '- Total Sitasi Unik di Naskah: **' + d.totalSitasiUnik + '**\n' +
+        '- Cocok dengan Pustaka: **' + d.terverifikasi.length + '**\n' +
+        '- Sitasi Yatim (belum ada di Pustaka): **' + d.sitasiYatimBelumDiPustaka.length + '**\n' +
+        (d.sitasiYatimBelumDiPustaka.length ? '\n### Sitasi Perlu Ditambahkan ke Pustaka\n' + d.sitasiYatimBelumDiPustaka.map(function (x) { return '- `' + x + '` [CEK: belum di Pustaka]'; }).join('\n') : '') +
+        (d.pustakaBelumDisitasi.length ? '\n\n### Pustaka Belum Disitasi di Naskah\n' + d.pustakaBelumDisitasi.map(function (x) { return '- ' + x; }).join('\n') : '');
+      A.showOutput('Citation Auditor', md, 'Deterministik');
+      toast(r.message, d.sitasiYatimBelumDiPustaka.length ? 'warn' : 'ok');
+    });
+  };
+
+  $('btnSyncBibDocs').onclick = function () {
+    A.runBusy(this, async function () {
+      var r = await API.call('docs.sinkronBib', { docId: $('wsDocUrl').value.trim(), style: $('selCiteStyle').value });
+      toast(r.message, r.success ? 'ok' : 'bad');
+    });
+  };
+
+  /* ==================== OUTPUT ACTION BAR & RIWAYAT ==================== */
+  $('btnHideOutput').onclick = function () { $('aiOutputCard').hidden = true; };
+  $('btnInsertCursor').onclick = function () {
+    var ta = $('docEditor'), pos = STATE.lastSelStart || ta.value.length;
+    ta.value = ta.value.slice(0, pos) + STATE.lastOutput + ta.value.slice(pos);
+    updateEditorStats(); toast('Disisipkan pada posisi kursor.', 'ok');
+  };
+  $('btnReplaceSel').onclick = function () {
+    var ta = $('docEditor');
+    if (STATE.lastSelEnd <= STATE.lastSelStart) { toast('Tidak ada teks terblok di Editor. Gunakan Sisipkan.', 'warn'); return; }
+    ta.value = ta.value.slice(0, STATE.lastSelStart) + STATE.lastOutput + ta.value.slice(STATE.lastSelEnd);
+    updateEditorStats(); toast('Teks terblok berhasil diganti tanpa merusak paragraf lain.', 'ok');
+  };
+  $('btnAppendDoc').onclick = function () {
+    var ta = $('docEditor');
+    ta.value = (ta.value ? ta.value + '\n\n' : '') + STATE.lastOutput;
+    updateEditorStats(); toast('Ditambahkan ke akhir naskah.', 'ok');
+  };
+  $('btnCopyOut').onclick = function () {
+    if (navigator.clipboard) navigator.clipboard.writeText(STATE.lastOutput).then(function () { toast('Hasil tersalin ke clipboard.', 'ok'); });
+  };
+  $('btnExportOutDocs').onclick = function () {
+    A.runBusy(this, async function () {
+      var r = await API.call('docs.ekspor', { docId: $('wsDocUrl').value.trim(), content: STATE.lastOutput, title: $('aiOutputTitle').textContent });
+      toast(r.message, r.success ? 'ok' : 'bad');
+    });
+  };
+  $('btnClearHistory').onclick = function () {
+    localStorage.removeItem('acw:hist'); A.renderHistory(); toast('Riwayat lokal dibersihkan.', 'ok');
+  };
+  $('historyList').onclick = function (e) {
+    var b = e.target.closest('[data-openhist]'); if (!b) return;
+    var list = JSON.parse(localStorage.getItem('acw:hist') || '[]'), item = list[+b.dataset.openhist];
+    if (item) { STATE.lastOutput = item.text; $('aiOutputTitle').textContent = item.title; $('aiOutputBody').innerHTML = A.renderMd(item.text); $('aiOutputCard').hidden = false; }
+  };
+
+  A.updateEditorStats = updateEditorStats;
+  A.enterApp = enterApp;
+  A.showLogin = showLogin;
+  A.setupGoogleLogin = setupGoogleLogin;
+  A.getSelectedInEditor = getSelectedInEditor;
+})();
+
+/* ==================== PART 3: PUSTAKA, TEMPLATE, LAB, GAP, MIGRASI, ADMIN ==================== */
+(function () {
+  'use strict';
+  var A = window.__ACW;
+  var $ = A.$, esc = A.esc, STATE = A.STATE, toast = A.toast;
+
+  /* ==================== PUSTAKA REFERENSI ==================== */
+  var _refTimer = null;
+  $('refSearch').oninput = function () { clearTimeout(_refTimer); _refTimer = setTimeout(A.renderRefs, 250); };
+
+  $('btnDoiLookup').onclick = function () {
+    A.runBusy(this, async function () {
+      var r = await API.call('ref.lookupDoi', { doi: $('inDoiLookup').value.trim() });
+      if (!r.success) { toast(r.message, 'bad'); return; }
+      var m = r.data;
+      $('doiPreview').innerHTML = '<div class="card" style="background:var(--bg);padding:10px 12px;display:grid;gap:6px">' +
+        '<div><span class="tag-mono">' + esc(m.CiteKey) + '</span> <b>' + esc(m.Judul) + '</b></div>' +
+        '<div style="font-size:12px;color:var(--ink-2)">' + esc(m.Penulis) + ' (' + esc(m.Tahun) + ') · ' + esc(m.Jurnal_Penerbit) + '</div>' +
+        '<button class="btn sm primary" id="btnSaveCrRef">Simpan ke Pustaka</button></div>';
+      $('btnSaveCrRef').onclick = async function () {
+        var rs = await A.writeSync('ref.simpan', m);
+        toast(rs.message, rs.success ? 'ok' : 'bad');
+        if (rs.success) $('doiPreview').innerHTML = '';
+      };
+    });
+  };
+
+  $('btnSearchOA').onclick = function () {
+    A.runBusy(this, async function () {
+      var r = await API.call('ref.searchOpenAlex', { query: $('inOpenAlex').value.trim() });
+      if (!r.success) { toast(r.message, 'bad'); return; }
+      window.__oaItems = r.data || [];
+      $('oaResults').innerHTML = window.__oaItems.map(function (it, idx) {
+        return '<div class="card" style="padding:8px 10px;background:var(--bg);display:flex;justify-content:space-between;gap:8px;align-items:center">' +
+          '<div style="font-size:12px"><b>' + esc(it.Judul) + '</b><div style="color:var(--ink-2)">' + esc(it.Penulis) + ' (' + esc(it.Tahun) + ') · Sitasi: ' + (it.sitasi || 0) + '</div></div>' +
+          '<button class="btn sm primary" data-saveoa="' + idx + '">Simpan</button></div>';
+      }).join('');
+    });
+  };
+
+  $('oaResults').onclick = async function (e) {
+    var b = e.target.closest('[data-saveoa]'); if (!b) return;
+    var it = (window.__oaItems || [])[+b.dataset.saveoa]; if (!it) return;
+    b.disabled = true;
+    var rs = await A.writeSync('ref.simpan', it);
+    toast(rs.message, rs.success ? 'ok' : 'bad');
+  };
+
+  $('btnAddRefManual').onclick = async function () {
+    var judul = prompt('Judul artikel/buku:'); if (!judul) return;
+    var penulis = prompt('Penulis (mis. Sari, D., & Pratama, R.):') || 'Anonim';
+    var tahun = prompt('Tahun terbit:', '2025') || 'n.d.';
+    var jurnal = prompt('Nama Jurnal / Penerbit:') || '';
+    var rs = await A.writeSync('ref.simpan', { Judul: judul, Penulis: penulis, Tahun: tahun, Jurnal_Penerbit: jurnal, Status_Verifikasi: 'Manual' });
+    toast(rs.message, rs.success ? 'ok' : 'bad');
+  };
+
+  $('btnGenBibPreview').onclick = function () {
+    A.runBusy(this, async function () {
+      var r = await API.call('ref.formatBib', { style: $('selCiteStyle').value });
+      if (!r.success) { toast(r.message, 'bad'); return; }
+      A.navigate('workspace');
+      A.showOutput('Daftar Pustaka (' + r.data.style + ')', r.data.markdown, r.data.count + ' entri');
+    });
+  };
+
+  $('refTableBody').onclick = async function (e) {
+    var ins = e.target.closest('[data-insref]');
+    if (ins) {
+      var ta = $('docEditor'); ta.value += ' [' + ins.dataset.insref + ']';
+      A.updateEditorStats(); toast('Sitasi [' + ins.dataset.insref + '] ditambahkan ke Editor.', 'ok'); return;
+    }
+    var del = e.target.closest('[data-delref]');
+    if (del && confirm('Hapus referensi ini dari Pustaka?')) {
+      var r = await A.writeSync('ref.hapus', { id: del.dataset.delref });
+      toast(r.message, r.success ? 'ok' : 'bad');
+    }
+  };
+
+  /* ==================== TEMPLATE ANALYZER ==================== */
+  $('btnExtractTpl').onclick = function () {
+    A.runBusy(this, async function () {
+      var file = $('tplFilePdf').files && $('tplFilePdf').files[0];
+      var payload = { text: $('tplRawText').value.trim(), nama: file ? file.name : 'Pedoman Kustom' };
+      if (file) {
+        if (file.size > 8 * 1024 * 1024) { toast('Ukuran PDF melebihi 8 MB. Gunakan teks ringkas atau Drive ID.', 'bad'); return; }
+        payload.fileBase64 = await new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.readAsDataURL(file); });
+        payload.mime = 'application/pdf';
+      }
+      var r = await API.call('tpl.ekstrak', payload);
+      if (!r.success) { toast(r.message, 'bad'); return; }
+      $('tplSaveName').value = (r.data.profil && r.data.profil.nama_template) || payload.nama;
+      $('tplSaveJson').value = JSON.stringify(r.data.profil, null, 2);
+      $('tplExtractBox').hidden = false;
+      toast(r.message, 'ok');
+    });
+  };
+
+  $('btnSaveTpl').onclick = function () {
+    A.runBusy(this, async function () {
+      var prof = {}; try { prof = JSON.parse($('tplSaveJson').value); } catch (e) { toast('JSON profil tidak valid.', 'bad'); return; }
+      var r = await A.writeSync('tpl.simpan', {
+        Nama_Template: $('tplSaveName').value.trim(),
+        Rumpun_Ilmu: prof.rumpun_ilmu || 'Umum',
+        Gaya_Sitasi: (prof.aturan_sitasi && prof.aturan_sitasi.gaya) || 'APA 7th',
+        profil: prof, Aktif: 'Ya'
+      });
+      toast(r.message, r.success ? 'ok' : 'bad');
+      if (r.success) $('tplExtractBox').hidden = true;
+    });
+  };
+
+  $('btnAuditTpl').onclick = function () {
+    A.runBusy(this, async function () {
+      var r = await API.call('tpl.audit', { text: $('docEditor').value });
+      if (!r.success) { toast(r.message, 'bad'); return; }
+      var lap = r.data.laporan || {};
+      $('tplAuditResult').innerHTML = '<div class="coach-box">' +
+        '<div class="row" style="justify-content:space-between"><b>Skor Kepatuhan Template</b><span class="badge b-ok mono">' + (lap.skor_kepatuhan || 0) + '/100</span></div>' +
+        '<p style="font-size:12px">' + esc(lap.ringkasan || '') + '</p>' +
+        '<ul style="font-size:12px;margin:0;padding-left:18px">' + (lap.prioritas_perbaikan_top5 || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
+    });
+  };
+
+  $('tplListContainer').onclick = async function (e) {
+    var act = e.target.closest('[data-acttpl]');
+    if (act) {
+      var t = STATE.templates.find(function (x) { return x.ID_Template === act.dataset.acttpl; });
+      if (t) { var r = await A.writeSync('tpl.simpan', Object.assign({}, t, { Aktif: 'Ya', profil: t.Profil_Aturan_JSON })); toast(r.message, r.success ? 'ok' : 'bad'); }
+    }
+    var del = e.target.closest('[data-deltpl]');
+    if (del && confirm('Hapus template ini?')) {
+      var r2 = await A.writeSync('tpl.hapus', { id: del.dataset.deltpl });
+      toast(r2.message, r2.success ? 'ok' : 'bad');
+    }
+  };
+
+  /* ==================== SCIENTIFIC & LAB DATA STUDIO ==================== */
+  function parseLabRows() {
+    var lines = ($('labInputText').value || '').trim().split(/\r?\n/).filter(Boolean);
+    return lines.map(function (l) {
+      var parts = l.split(/[,;\t]+/).map(function (s) { return s.trim(); });
+      return { x: Number(parts[0]), label: parts[0], replicates: parts.slice(1).map(Number).filter(isFinite) };
+    });
+  }
+
+  function runLabCalcLocal() {
+    try {
+      var preset = $('labPreset').value, rows = parseLabRows();
+      var res = preset === 'kalibrasi' ? MathLab.hitungKalibrasi(rows) : MathLab.hitungPerlakuan(rows);
+      STATE.lastLabResult = res;
+      if (res.tipe === 'kalibrasi') {
+        $('labKpiGrid').innerHTML =
+          '<div class="kpi hl"><span class="k-lbl">Koefisien R²</span><div class="k-val">' + res.regresi.rSquared + '</div></div>' +
+          '<div class="kpi"><span class="k-lbl">Persamaan</span><div class="k-val" style="font-size:13px">' + esc(res.regresi.persamaan) + '</div></div>' +
+          '<div class="kpi"><span class="k-lbl">LOD / LOQ</span><div class="k-val" style="font-size:14px">' + res.regresi.lod + ' / ' + res.regresi.loq + '</div></div>' +
+          '<div class="kpi"><span class="k-lbl">RSD Maks</span><div class="k-val">' + res.rsdMaksPersen + '%</div></div>';
+        $('labSvgBox').innerHTML = MathLab.renderSvgKalibrasi(res);
+      } else {
+        $('labKpiGrid').innerHTML =
+          '<div class="kpi hl"><span class="k-lbl">Kelompok Tertinggi</span><div class="k-val" style="font-size:14px">' + esc(res.kelompokTertinggi.label) + ' (' + res.kelompokTertinggi.mean + ')</div></div>' +
+          '<div class="kpi"><span class="k-lbl">ANOVA F-Statistik</span><div class="k-val">' + res.anova.fStatistik + '</div></div>';
+        $('labSvgBox').innerHTML = MathLab.renderSvgBar(res);
+      }
+    } catch (err) { toast(err.message, 'warn'); }
+  }
+  A.runLabCalcLocal = runLabCalcLocal;
+
+  $('btnLabCalc').onclick = function () { runLabCalcLocal(); toast('Perhitungan eksak selesai (0 ms deterministik).', 'ok'); };
+  $('labPreset').onchange = function () {
+    if (this.value === 'perlakuan') {
+      $('labTitle').value = 'Pengaruh pH terhadap Efisiensi Degradasi Metilen Biru (%)';
+      $('labInputText').value = 'pH 3, 63.4, 65.1, 64.1\npH 5, 91.2, 92.6, 91.8\npH 7, 77.3, 79.5, 78.4\npH 9, 54.0, 55.2, 54.6';
+    } else {
+      $('labTitle').value = 'Kurva Kalibrasi Metilen Biru (UV-Vis 664 nm)';
+      $('labInputText').value = '2.0, 0.086, 0.088, 0.085\n5.0, 0.210, 0.208, 0.213\n10.0, 0.418, 0.415, 0.421\n15.0, 0.624, 0.629, 0.621\n20.0, 0.822, 0.829, 0.826';
+    }
+    runLabCalcLocal();
+  };
+
+  $('btnLabToEditor').onclick = function () {
+    if (!STATE.lastLabResult) runLabCalcLocal();
+    if (!STATE.lastLabResult) return;
+    var md = MathLab.toMarkdownTable(STATE.lastLabResult, $('labTitle').value);
+    $('docEditor').value = ($('docEditor').value ? $('docEditor').value + '\n\n' : '') + md;
+    A.updateEditorStats(); toast('Tabel & hasil hitung eksak disisipkan ke Editor.', 'ok'); A.navigate('workspace');
+  };
+
+  $('btnLabAnalyzeAi').onclick = function () {
+    runLabCalcLocal();
+    A.runBusy(this, async function () {
+      var r = await API.call('lab.analisa', {
+        title: $('labTitle').value, conditions: $('labCond').value, discipline: $('selDiscipline').value,
+        mathResult: STATE.lastLabResult
+      });
+      if (!r.success) { toast(r.message, 'bad'); return; }
+      var an = r.data.analisa || {};
+      $('labAiOut').innerHTML = '<div class="coach-box">' +
+        '<b>Rekomendasi Analisis (' + esc((an.audit_kualitas_data && an.audit_kualitas_data.status) || 'Selesai') + ')</b>' +
+        '<div style="font-size:12.5px"><b>Uji disarankan:</b> ' + esc((an.rekomendasi_analisis && an.rekomendasi_analisis.uji_statistik_disarankan) || '-') + '</div>' +
+        '<div class="output-body" style="padding:8px 0">' + A.renderMd(an.draf_narasi_bab4_markdown || '') + '</div></div>';
+      if (an.draf_narasi_bab4_markdown) A.showOutput('Narasi Bab 4: ' + $('labTitle').value, an.draf_narasi_bab4_markdown, 'Deterministik + AI');
+      toast('Analisis ilmiah & draf Bab 4 selesai.', 'ok');
+    });
+  };
+
+  $('btnLabSave').onclick = function () {
+    runLabCalcLocal();
+    A.runBusy(this, async function () {
+      var r = await A.writeSync('lab.simpan', {
+        title: $('labTitle').value, preset: $('labPreset').value, discipline: $('selDiscipline').value,
+        mentah: $('labInputText').value, hitung: STATE.lastLabResult
+      });
+      toast(r.message, r.success ? 'ok' : 'bad');
+    });
+  };
+
+  $('labSavedList').onclick = async function (e) {
+    var d = e.target.closest('[data-dellab]');
+    if (d && confirm('Hapus data eksperimen ini?')) {
+      var r = await A.writeSync('lab.hapus', { id: d.dataset.dellab });
+      toast(r.message, r.success ? 'ok' : 'bad');
+    }
+  };
+
+  $('btnAnalyzeSpec').onclick = function () {
+    A.runBusy(this, async function () {
+      var f = $('specFile').files && $('specFile').files[0];
+      if (!f) { toast('Pilih gambar grafik/spektrum dulu.', 'warn'); return; }
+      if (f.size > 6 * 1024 * 1024) { toast('Ukuran gambar maks. 6 MB.', 'bad'); return; }
+      var b64 = await new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.readAsDataURL(f); });
+      var r = await API.call('lab.spektrum', { gambar: b64, mime: f.type, keterangan: $('specInfo').value });
+      if (!r.success) { toast(r.message, 'bad'); return; }
+      $('specOut').innerHTML = '<div class="output-body" style="border:1px solid var(--line);border-radius:8px">' + A.renderMd(r.data.teks) + '</div>';
+    });
+  };
+
+  /* ==================== RESEARCH GAP, SIDANG & BIMBINGAN ==================== */
+  $('btnRunGap').onclick = function () {
+    A.runBusy(this, async function () {
+      var r = await API.call('gap.analisa', { topic: $('gapTopic').value.trim() || $('inTopic').value.trim() });
+      if (!r.success) { toast(r.message, 'bad'); return; }
+      var h = r.data.hasil || {};
+      $('gapResultBox').innerHTML = '<div class="coach-box"><p style="font-size:12.5px">' + esc(h.ringkasan_lanskap || '') + '</p>' +
+        (h.celah_penelitian || []).map(function (g) {
+          return '<div style="padding-top:6px;border-top:1px dashed var(--line-strong);font-size:12px"><b>Gap: ' + esc(g.judul_gap) + '</b><div>Bukti: ' + esc(g.bukti_dari_pustaka) + '</div><div style="color:var(--primary)">Rumusan: ' + esc(g.saran_rumusan_masalah) + '</div></div>';
+        }).join('') + '</div>';
+    });
+  };
+
+  $('btnRunSidang').onclick = function () {
+    A.runBusy(this, async function () {
+      var r = await API.call('sidang.simulasi', { text: $('docEditor').value, docType: $('selDocType').value });
+      if (!r.success) { toast(r.message, 'bad'); return; }
+      var ev = r.data.evaluasi || {}, a3 = ev.evaluasi_3_agen || {};
+      $('sidangResultBox').innerHTML = '<div class="coach-box">' +
+        '<div class="grid-3">' +
+          '<div class="kpi"><span class="k-lbl">Metodologi</span><div class="k-val">' + ((a3.penguji_metodologi && a3.penguji_metodologi.skor) || 0) + '</div></div>' +
+          '<div class="kpi"><span class="k-lbl">Bahasa/EYD</span><div class="k-val">' + ((a3.editor_bahasa_jurnal && a3.editor_bahasa_jurnal.skor) || 0) + '</div></div>' +
+          '<div class="kpi"><span class="k-lbl">Kebaruan</span><div class="k-val">' + ((a3.reviewer_kebaruan && a3.reviewer_kebaruan.skor) || 0) + '</div></div>' +
+        '</div>' +
+        (ev.prediksi_pertanyaan_sidang || []).slice(0, 5).map(function (q, i) {
+          return '<div style="font-size:12px;padding:7px 9px;background:var(--amber-soft);border:1px solid var(--amber-line);border-radius:6px"><b>Pertanyaan #' + (i + 1) + ' (' + esc(q.penguji) + '):</b> ' + esc(q.pertanyaan) + '<div style="color:var(--ink-2);margin-top:3px"><i>Panduan:</i> ' + esc(q.panduan_jawaban) + '</div></div>';
+        }).join('') + '</div>';
+    });
+  };
+
+  $('btnAddBim').onclick = async function () {
+    var bab = prompt('Bab yang direvisi (mis. Bab 3):', 'Bab 3'); if (!bab) return;
+    var masukan = prompt('Masukan dosen pembimbing:'); if (!masukan) return;
+    var r = await A.writeSync('bim.simpan', { Bab: bab, Masukan_Pembimbing: masukan, Status: 'Belum' });
+    toast(r.message, r.success ? 'ok' : 'bad');
+  };
+
+  $('bimTableBody').onclick = async function (e) {
+    var d = e.target.closest('[data-delbim]');
+    if (d && confirm('Hapus catatan bimbingan ini?')) {
+      var r = await A.writeSync('bim.hapus', { id: d.dataset.delbim });
+      toast(r.message, r.success ? 'ok' : 'bad');
+    }
+  };
+
+  /* ==================== MIGRASI DATABASE & PANEL ADMIN ==================== */
+  function renderMigReport(data) {
+    $('migReportBox').innerHTML = '<div style="font-size:12.5px;margin-bottom:8px">Sumber: <b>' + esc(data.sumberNama) + '</b> (' + (data.dryRun ? 'Simulasi Dry-Run' : 'Eksekusi Selesai') + ')</div>' +
+      '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Sheet</th><th>Sumber</th><th>Tambah</th><th>Perbarui</th><th>Lewati</th><th>Status</th></tr></thead><tbody>' +
+      (data.laporan || []).map(function (x) {
+        return '<tr><td class="mono">' + esc(x.sheet) + '</td><td>' + x.sourceCount + '</td><td style="color:var(--ok)">+' + x.inserted + '</td><td style="color:var(--primary)">' + x.updated + '</td><td>' + x.skipped + '</td><td>' + esc(x.status) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+
+  $('btnMigDry').onclick = function () {
+    A.runBusy(this, async function () {
+      var r = await API.call('migrasi.pindai', { sourceId: $('inMigSource').value.trim() });
+      toast(r.message, r.success ? 'ok' : 'bad');
+      if (r.success) renderMigReport(r.data);
+    });
+  };
+  $('btnMigRun').onclick = function () {
+    if (!confirm('Jalankan migrasi & sinkronisasi delta sekarang? Spreadsheet lama TIDAK akan disentuh.')) return;
+    A.runBusy(this, async function () {
+      var r = await API.call('migrasi.jalankan', { sourceId: $('inMigSource').value.trim() });
+      toast(r.message, r.success ? 'ok' : 'bad');
+      if (r.success) { renderMigReport(r.data); await A.refreshBootstrap(true); }
+    });
+  };
+
+  $('btnSaveRahasia').onclick = function () {
+    A.runBusy(this, async function () {
+      var r = await API.call('rahasia.simpan', { GOOGLE_CLIENT_ID: $('admClientId').value.trim(), APP_URL: $('admAppUrl').value.trim(), ADMIN_EMAILS: $('admEmails').value.trim() });
+      toast(r.message, r.success ? 'ok' : 'bad');
+    });
+  };
+  $('btnChangeDarurat').onclick = async function () {
+    var p = prompt('Masukkan kata sandi darurat baru (min. 10 karakter, huruf + angka):'); if (!p) return;
+    var r = await API.call('auth.gantiDarurat', { passwordBaru: p });
+    toast(r.message, r.success ? 'ok' : 'bad');
+  };
+  $('btnFlushLogs').onclick = async function () {
+    var r = await API.call('sistem.flushLogs', {});
+    toast(r.message, r.success ? 'ok' : 'bad');
+  };
+  $('btnAddUser').onclick = async function () {
+    var email = prompt('Email Gmail anggota tim:'); if (!email) return;
+    var nama = prompt('Nama lengkap:') || email.split('@')[0];
+    var peran = confirm('Jadikan Admin? (OK = ADMIN, Cancel = MEMBER)') ? 'ADMIN' : 'MEMBER';
+    var r = await A.writeSync('user.simpan', { email: email, nama: nama, peran: peran, status: 'Aktif' });
+    toast(r.message, r.success ? 'ok' : 'bad');
+  };
+  $('userTableBody').onclick = async function (e) {
+    var d = e.target.closest('[data-deluser]');
+    if (d && confirm('Hapus anggota tim ini dan cabut sesinya?')) {
+      var r = await A.writeSync('user.hapus', { id: d.dataset.deluser });
+      toast(r.message, r.success ? 'ok' : 'bad');
+    }
+  };
+
+  /* ==================== SKILL /humanizer & /sinta + TURBO2 CONTROLS ==================== */
+  function renderHumanizerScan(scan, hasil) {
+    if (!scan) return;
+    var skorAwal = scan.skorAlamiAwal || 0;
+    var skorAkhir = hasil && hasil.skor_alami_sesudah ? hasil.skor_alami_sesudah : null;
+    var items = (hasil && hasil.pola_ai_dibersihkan && hasil.pola_ai_dibersihkan.length)
+      ? hasil.pola_ai_dibersihkan.map(function (p) {
+          return '<div style="font-size:11.5px;border-top:1px dashed var(--line-strong);padding-top:4px"><b>' + esc(p.kategori) + ':</b> <span style="color:var(--bad)">' + esc(p.contoh_asli) + '</span> → <span style="color:var(--ok)">' + esc(p.perbaikan) + '</span></div>';
+        }).join('')
+      : (scan.temuan || []).map(function (t) {
+          return '<div style="font-size:11.5px;border-top:1px dashed var(--line-strong);padding-top:4px"><b>' + esc(t.kategori) + '</b> (' + t.jumlah + '×): ' + esc((t.contoh || []).join(', ')) + '</div>';
+        }).join('');
+    $('humanizerScanOut').innerHTML =
+      '<div style="display:grid;gap:5px;padding-top:6px">' +
+        '<div class="row" style="justify-content:space-between;font-size:12px">' +
+          '<span>Kealamian: <b class="mono">' + skorAwal + '/100</b>' + (skorAkhir ? ' → <b class="mono" style="color:var(--ok)">' + skorAkhir + '/100</b>' : '') + '</span>' +
+          '<span class="badge ' + (scan.totalPolaTerdeteksi ? 'b-amber' : 'b-ok') + '">' + scan.totalPolaTerdeteksi + ' pola AI</span>' +
+        '</div>' +
+        (items || '<div style="font-size:11.5px;color:var(--ok)">Tidak ditemukan pola klise AI mencolok.</div>') +
+      '</div>';
+  }
+
+  $('btnScanAi').onclick = function () {
+    var txt = A.getSelectedInEditor() || $('docEditor').value.trim();
+    if (txt.length < 30) { toast('Blok atau masukkan minimal 30 karakter teks di Editor.', 'warn'); return; }
+    A.runBusy(this, async function () {
+      var r = await API.call('humanizer.proses', { text: txt, auditOnly: true });
+      if (!r.success) { toast(r.message, 'bad'); return; }
+      renderHumanizerScan(r.data.scan, null);
+      toast(r.message || 'Pemindaian pola AI selesai.', 'ok');
+    });
+  };
+
+  $('btnHumanize').onclick = function () {
+    var txt = A.getSelectedInEditor() || $('docEditor').value.trim();
+    if (txt.length < 30) { toast('Blok atau masukkan minimal 30 karakter teks di Editor.', 'warn'); return; }
+    A.runBusy(this, async function () {
+      var mode = $('selHumanMode').value;
+      var r = await API.call('humanizer.proses', { text: txt, mode: mode });
+      if (!r.success) { toast(r.message, 'bad'); return; }
+      renderHumanizerScan(r.data.scan, r.data.hasil);
+      A.showOutput('Humanizer Akademik (' + mode + ')', r.data.teks, 'Kealamian ' + ((r.data.hasil && r.data.hasil.skor_alami_sesudah) || '-') + '/100');
+      toast(r.message || 'Humanizer selesai.', 'ok');
+    });
+  };
+
+  $('btnRunSinta').onclick = function () {
+    var txt = $('docEditor').value.trim();
+    if (txt.length < 120) { toast('Masukkan minimal 120 karakter naskah di Editor (atau klik Muat Contoh Skripsi Kimia).', 'warn'); return; }
+    A.runBusy(this, async function () {
+      var target = $('selSintaTarget').value;
+      var r = await API.call('sinta.audit', { text: txt, targetLevel: target, discipline: $('selDiscipline').value });
+      if (!r.success) { toast(r.message, 'bad'); return; }
+      var lap = r.data.laporan || {}, m = r.data.metrics || {}, dim = lap.skor_dimensi || {};
+      var dimRows = [
+        ['Kebaruan', dim.kebaruan_novelty],
+        ['Metode', dim.kedalaman_metode],
+        ['Hasil & Bahas', dim.hasil_pembahasan],
+        ['Pustaka & DOI', dim.mutu_referensi_doi],
+        ['IMRAD & OJS', dim.sistematika_imrad_ojs]
+      ].map(function (x) {
+        var v = Number(x[1]) || 0;
+        return '<div class="meter-row"><span>' + esc(x[0]) + '</span><div class="meter-track"><i style="width:' + Math.min(100, v) + '%"></i></div><b class="mono">' + v + '</b></div>';
+      }).join('');
+      var checks = (lap.checklist_ojs || []).map(function (c) {
+        var bc = c.status === 'Siap' ? 'b-ok' : (c.status === 'Belum Ada' ? 'b-bad' : 'b-amber');
+        return '<div class="rec-row"><div><b>' + esc(c.kriteria) + '</b><div style="font-size:11.5px;color:var(--ink-2)">' + esc(c.saran || c.bukti) + '</div></div><span class="badge ' + bc + '">' + esc(c.status) + '</span></div>';
+      }).join('');
+      var plans = (lap.rencana_naik_peringkat || []).map(function (pl) {
+        return '<li><b>' + esc(pl.aksi) + '</b> <span class="badge b-blue">' + esc(pl.dampak_skor || '') + '</span></li>';
+      }).join('');
+      $('sintaResultBox').innerHTML =
+        '<div class="coach-box" style="margin-top:8px">' +
+          '<div class="grid-4">' +
+            '<div class="kpi hl"><span class="k-lbl">Skor ARJUNA</span><div class="k-val">' + (lap.skor_arjuna || 0) + '/100</div></div>' +
+            '<div class="kpi"><span class="k-lbl">Prediksi Level</span><div class="k-val" style="font-size:15px">' + esc(lap.prediksi_level || '-') + '</div></div>' +
+            '<div class="kpi"><span class="k-lbl">Pustaka DOI</span><div class="k-val">' + (m.persenMemilikiDOI || 0) + '%</div></div>' +
+            '<div class="kpi"><span class="k-lbl">Kelengkapan IMRAD</span><div class="k-val">' + (m.skorKelengkapanIMRAD || 0) + '%</div></div>' +
+          '</div>' +
+          '<p style="font-size:12.5px">' + esc(lap.ringkasan_eksekutif || '') + '</p>' +
+          '<div style="display:grid;gap:5px">' + dimRows + '</div>' +
+          (checks ? '<div style="display:grid;gap:4px">' + checks + '</div>' : '') +
+          (plans ? '<div><b style="font-size:12px">Rencana Naik Peringkat SINTA:</b><ol style="margin:4px 0 0;padding-left:18px;font-size:12px">' + plans + '</ol></div>' : '') +
+          '<div style="font-size:11.5px;color:var(--amber-ink);background:var(--amber-soft);padding:6px 9px;border-radius:6px">' + esc(lap.catatan_plagiarisme || 'Wajib uji kemiripan Turnitin/iThenticate (<15-20%) sebelum submit OJS.') + '</div>' +
+        '</div>';
+      toast(r.message || 'Audit SINTA selesai.', 'ok');
+    });
+  };
+
+  $('btnForceRefresh').onclick = function () {
+    A.runBusy(this, async function () {
+      await A.refreshBootstrap(true);
+      toast('Data terbaru disegarkan dari server.', 'ok');
+    });
+  };
+
+  $('btnClearCache').onclick = function () {
+    A.runBusy(this, async function () {
+      var r = await API.call('sistem.bersihkanCache', {});
+      toast(r.message, r.success ? 'ok' : 'bad');
+      if (r.success) await A.refreshBootstrap(true);
+    });
+  };
+
+  /* ==================== PREFETCH NIAT (§4.4) & POLLING ADAPTIF (§4.6) ==================== */
+  var _lastIntent = {};
+  ['mouseover', 'touchstart', 'focusin'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('.nav-btn[data-route]') : null;
+      if (!btn) return;
+      var rt = btn.dataset.route, list = A.ROUTE_PREFETCH[rt];
+      if (!list || Date.now() - (_lastIntent[rt] || 0) < 30000) return;
+      _lastIntent[rt] = Date.now();
+      API.prefetch(list, true);
+    }, { passive: true });
+  });
+
+  var _lastActiveTs = Date.now();
+  ['click', 'keydown', 'pointerdown'].forEach(function (ev) {
+    document.addEventListener(ev, function () { _lastActiveTs = Date.now(); }, { passive: true });
+  });
+  setInterval(function () {
+    if (document.visibilityState !== 'visible' || $('appShell').hidden || API.isDemoMode()) return;
+    var idleMs = Date.now() - _lastActiveTs;
+    if (idleMs > 120000 && Math.random() > 0.34) return; // 60 dtk aktif -> ~180 dtk diam
+    API.swr('bootstrap', 'bootstrap', {}, { ttl: 55000, onData: function (d) { A.hydrate(d); } });
+  }, 60000);
+
+  /* ==================== OFFLINE & BOOTSTRAP INIT (TURBO2 §4.3 F5 = 0ms) ==================== */
+  function syncOnline() { $('offlineBanner').hidden = navigator.onLine !== false; }
+  window.addEventListener('online', syncOnline);
+  window.addEventListener('offline', syncOnline);
+
+  async function init() {
+    A.initTheme();
+    syncOnline();
+    if (!API.isConfigured()) {
+      $('configWarning').hidden = false;
+      return;
+    }
+    var sess = API.loadSession();
+    if (sess && sess.token) {
+      var cached = API.Store.get('bootstrap');
+      if (cached && cached.d) {
+        // §4.3 gas-scale-turbo2: F5 tampil seketika 0 ms, revalidasi diam di latar
+        A.enterApp(cached.d);
+        API.call('bootstrap', {}, { diam: true }).then(function (r) {
+          if (r && r.success) {
+            var changed = API.Store.set('bootstrap', r.data);
+            if (changed) A.hydrate(r.data);
+            A.updatePerfBadge();
+          }
+        });
+        return;
+      }
+      var r = await API.call('bootstrap', {}, {});
+      if (r && r.success) { API.Store.set('bootstrap', r.data); A.enterApp(r.data); return; }
+      A.showLogin();
+    }
+    // Hangatkan GAS saat layar login tampil selagi user mengetik sandi (§4.7)
+    API.hangatkan('app');
+    var cfg = await API.call('auth.config', {});
+    if (cfg && cfg.success && cfg.data) {
+      if (cfg.data.institusi) $('loginSubtitle').textContent = cfg.data.institusi + ' — masuk dengan akun Google tim atau Admin Darurat.';
+      if (cfg.data.googleClientId) A.setupGoogleLogin(cfg.data.googleClientId);
+    }
+  }
+
+  init();
+})();
