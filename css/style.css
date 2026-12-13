@@ -393,10 +393,10 @@ a.nav-btn { text-decoration: none; display: inline-flex; align-items: center; ga
 .paper-tbl { width: 100%; border-collapse: collapse; font-size: 13px; margin: 10px 0; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
 .paper-tbl th { background: #1E3A5F; color: #FFFFFF; padding: 6px 8px; text-align: left; }
 .paper-tbl td { padding: 5px 8px; border-bottom: 1px solid #E2E8F0; color: #0F172A; }
-.paper-bib { margin: 0 0 8px; padding-left: 28px; text-indent: -28px; font-size: 14px; text-align: left; }
+.paper-sheet p.paper-bib { margin: 0 0 8px; padding-left: 28px; text-indent: -28px; font-size: 14px; text-align: left; }
 .paper-chart { margin: 10px 0; padding: 10px; border: 1px solid #E2E8F0; border-radius: 6px; background: #FFFFFF; text-align: center; }
 .paper-chart svg { max-width: 100%; height: auto; }
-@media (max-width: 740px) { .paper-sheet { padding: 20px 18px; font-size: 14px; } .preview-scroll { padding: 10px; } }
+@media (max-width: 740px) { .paper-sheet { padding: 20px 18px; font-size: 14px; } .preview-scroll { padding: 10px; } .toast { border-radius: 14px; max-width: calc(100vw - 24px); text-align: center; } }
 @media print {
   body * { visibility: hidden !important; }
   .paper-sheet, .paper-sheet * { visibility: visible !important; }
