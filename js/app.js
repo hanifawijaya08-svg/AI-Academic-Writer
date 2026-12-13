@@ -139,12 +139,14 @@
       var emU = String(d.email || '').trim().toLowerCase();
       var exU = demoUsers.find(function (x) { return x.Email.toLowerCase() === emU; });
       if (exU) {
-        // Di Mode Demo, peserta tidak dapat dinaikkan menjadi Admin
-        if (String(exU.Peran).toUpperCase() !== 'ADMIN' && String(d.peran).toUpperCase() === 'ADMIN') {
+        if (String(exU.Peran).toUpperCase() === 'ADMIN') {
+          return { success: false, message: 'Akun Admin bersifat read-only di Mode Demo.' };
+        }
+        if (String(d.peran).toUpperCase() === 'ADMIN') {
           return { success: false, message: 'Di Mode Demo, anggota peserta tidak dapat diubah menjadi Admin.' };
         }
         exU.Nama = d.nama || exU.Nama;
-        exU.Peran = String(d.peran).toUpperCase() === 'ADMIN' && String(exU.Peran).toUpperCase() === 'ADMIN' ? 'ADMIN' : 'MEMBER';
+        exU.Peran = 'MEMBER';
       } else {
         demoUsers.push({ ID_User: 'USR-00' + (demoUsers.length + 1), Email: emU, Nama: d.nama || emU.split('@')[0], Peran: 'MEMBER', Status: 'Aktif' });
       }
@@ -152,6 +154,10 @@
       return wrapSesudah({ success: true, ms: 30, message: exU ? 'Data anggota demo diperbarui.' : 'Anggota demo ditambahkan sebagai Peserta (di Mode Demo tidak dapat menjadi Admin).' });
     }
     if (action === 'user.hapus') {
+      var targetDel = demoUsers.find(function (x) { return x.ID_User === d.id; });
+      if (targetDel && String(targetDel.Peran).toUpperCase() === 'ADMIN') {
+        return { success: false, message: 'Akun Admin bersifat read-only dan tidak dapat dihapus di Mode Demo.' };
+      }
       STATE.users = demoUsers.filter(function (x) { return x.ID_User !== d.id; });
       return wrapSesudah({ success: true, ms: 25, message: 'Anggota demo dihapus.' });
     }
@@ -451,12 +457,20 @@
       var isAdm = String(u.Peran || '').toUpperCase() === 'ADMIN';
       var lblPeran = isAdm ? 'Admin' : 'Peserta';
       var nextPeran = isAdm ? 'MEMBER' : 'ADMIN';
-      var btnToggle = (!isAdm && inDemo)
-        ? '<button class="btn sm" type="button" disabled title="Di Mode Demo, Peserta tidak dapat dinaikkan menjadi Admin">Khusus Peserta</button>'
-        : '<button class="btn sm" data-toggleuser="' + esc(u.ID_User) + '" data-nextrole="' + nextPeran + '" type="button">' + (isAdm ? 'Jadikan Peserta' : 'Jadikan Admin') + '</button>';
+      var btnToggle, btnDel;
+      if (inDemo && isAdm) {
+        btnToggle = '<button class="btn sm" type="button" disabled title="Read-only di Mode Demo">Jadikan Peserta</button>';
+        btnDel = '<button class="btn sm danger" type="button" disabled title="Read-only di Mode Demo">Hapus</button>';
+      } else if (inDemo && !isAdm) {
+        btnToggle = '<button class="btn sm" type="button" disabled title="Di Mode Demo, Peserta tidak dapat dinaikkan menjadi Admin">Khusus Peserta</button>';
+        btnDel = '<button class="btn sm danger" data-deluser="' + esc(u.ID_User) + '" type="button">Hapus</button>';
+      } else {
+        btnToggle = '<button class="btn sm" data-toggleuser="' + esc(u.ID_User) + '" data-nextrole="' + nextPeran + '" type="button">' + (isAdm ? 'Jadikan Peserta' : 'Jadikan Admin') + '</button>';
+        btnDel = '<button class="btn sm danger" data-deluser="' + esc(u.ID_User) + '" type="button">Hapus</button>';
+      }
       return '<tr><td class="mono">' + esc(u.Email) + '</td><td>' + esc(u.Nama) + '</td><td><span class="badge ' + (isAdm ? 'b-blue' : 'b-gray') + '">' + lblPeran + '</span></td>' +
         '<td><span class="badge ' + (u.Status === 'Aktif' ? 'b-ok' : 'b-bad') + '">' + esc(u.Status) + '</span></td>' +
-        '<td><div class="row">' + btnToggle + '<button class="btn sm danger" data-deluser="' + esc(u.ID_User) + '" type="button">Hapus</button></div></td></tr>';
+        '<td><div class="row">' + btnToggle + btnDel + '</div></td></tr>';
     }).join('');
   }
 
@@ -1271,9 +1285,16 @@
       return;
     }
     var d = e.target.closest('[data-deluser]');
-    if (d && confirm('Hapus anggota tim ini dan cabut sesinya?')) {
-      var r = await A.writeSync('user.hapus', { id: d.dataset.deluser });
-      toast(r.message, r.success ? 'ok' : 'bad');
+    if (d) {
+      var uDel = STATE.users.find(function (x) { return x.ID_User === d.dataset.deluser; });
+      if (API.isDemoMode() && uDel && String(uDel.Peran || '').toUpperCase() === 'ADMIN') {
+        toast('Akun Admin bersifat read-only di Mode Demo.', 'warn');
+        return;
+      }
+      if (confirm('Hapus anggota tim ini dan cabut sesinya?')) {
+        var r = await A.writeSync('user.hapus', { id: d.dataset.deluser });
+        toast(r.message, r.success ? 'ok' : 'bad');
+      }
     }
   };
 

@@ -318,6 +318,9 @@ a:hover { text-decoration: underline; }
 @media (max-width: 520px) { .role-pill { display: none; } }
 
 /* MODE DEMO: TAB KRITIK & SARAN + RATING BINTANG + PILIHAN MINAT */
+a.nav-btn { text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
+.nav-btn.nav-guide { border: 1px solid rgba(147, 197, 253, 0.45); background: rgba(59, 130, 246, 0.16); color: #DBEAFE; }
+.nav-btn.nav-guide:hover { background: rgba(59, 130, 246, 0.30); color: #FFFFFF; }
 .nav-btn.demo-only { border: 1px solid rgba(52, 211, 153, 0.55); background: rgba(16, 185, 129, 0.16); color: #D1FAE5; }
 .nav-btn.demo-only.active { background: #10B981; border-color: #10B981; color: #FFFFFF; }
 .star-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
