@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=2.5.0-turbo2">
+  <link rel="stylesheet" href="css/style.css?v=2.5.1-turbo2">
 </head>
 <body>
 
@@ -92,6 +92,7 @@
       <button class="icon-btn" id="btnTheme" type="button" title="Ubah Tema Terang/Gelap" aria-label="Ubah Tema">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
+      <span class="role-pill" id="topRolePill" hidden></span>
       <button class="btn sm" id="btnLogout" type="button" style="background:rgba(255,255,255,0.1);border-color:rgba(255,255,255,0.2);color:#fff">Keluar</button>
     </div>
   </header>
@@ -480,7 +481,7 @@
     </section>
 
     <!-- 7. MIGRASI DATABASE (ADMIN — gas-migrasi-database) -->
-    <section class="page" id="page-migrasi">
+    <section class="page admin-only" id="page-migrasi" hidden>
       <div class="card" style="display:grid;gap:12px">
         <div class="card-head">
           <div>
@@ -499,7 +500,7 @@
     </section>
 
     <!-- 8. PANEL ADMIN (TIM, RAHASIA & LOG) -->
-    <section class="page" id="page-admin">
+    <section class="page admin-only" id="page-admin" hidden>
       <div class="grid-2" style="margin-bottom:14px">
         <div class="card" style="display:grid;gap:10px">
           <div class="card-head"><span class="card-title">Konfigurasi Sistem &amp; Login Google (Script Properties)</span></div>
@@ -534,10 +535,10 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script defer src="js/config.js?v=2.5.0-turbo2"></script>
-<script defer src="js/api.js?v=2.5.0-turbo2"></script>
-<script defer src="js/math-lab.js?v=2.5.0-turbo2"></script>
-<script defer src="js/ai-setup.js?v=2.5.0-turbo2"></script>
-<script defer src="js/app.js?v=2.5.0-turbo2"></script>
+<script defer src="js/config.js?v=2.5.1-turbo2"></script>
+<script defer src="js/api.js?v=2.5.1-turbo2"></script>
+<script defer src="js/math-lab.js?v=2.5.1-turbo2"></script>
+<script defer src="js/ai-setup.js?v=2.5.1-turbo2"></script>
+<script defer src="js/app.js?v=2.5.1-turbo2"></script>
 </body>
 </html>

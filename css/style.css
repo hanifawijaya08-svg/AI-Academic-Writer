@@ -308,6 +308,15 @@ a:hover { text-decoration: underline; }
 .or-oauth-meta b { font-size: 13px; color: var(--ink); }
 .or-oauth-meta span { font-size: 11.5px; color: var(--ink-2); line-height: 1.45; }
 
+/* ROLE PILL TOPBAR (ADMIN vs PESERTA) */
+.role-pill {
+  display: inline-flex; align-items: center; height: 26px; padding: 0 9px; border-radius: 99px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap;
+}
+.role-pill.is-admin { background: rgba(245, 158, 11, 0.22); color: #FDE68A; border: 1px solid rgba(245, 158, 11, 0.55); }
+.role-pill.is-peserta { background: rgba(255, 255, 255, 0.12); color: #E2E8F0; border: 1px solid rgba(255, 255, 255, 0.22); }
+@media (max-width: 520px) { .role-pill { display: none; } }
+
 /* MOBILE TOUCH TARGETS >= 44px (ui-ux-pro-max CRITICAL) */
 @media (max-width: 740px) {
   .btn, .nav-btn, .sb-tab, .icon-btn, .input, .select { min-height: 44px; }

@@ -223,9 +223,16 @@
     admin: [['user.list', {}], ['rahasia.list', {}]]
   };
 
+  var ADMIN_ROUTES = { admin: 1, migrasi: 1 };
+  function isAdminUser() { return !!(STATE.me && STATE.me.role === 'ADMIN'); }
+
   function navigate(route) {
     _navSeq++;
     var target = $('page-' + route) ? route : 'workspace';
+    if (ADMIN_ROUTES[target] && !isAdminUser()) {
+      toast('Akses ditolak. Menu Admin & Migrasi DB hanya untuk peran Admin.', 'warn');
+      target = 'workspace';
+    }
     $$('.page').forEach(function (p) { p.classList.toggle('active', p.id === 'page-' + target); });
     $$('.nav-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.route === target); });
     if (location.hash !== '#/' + target) history.replaceState(null, '', '#/' + target);
@@ -254,8 +261,18 @@
     STATE.users = boot.users || [];
     STATE.rahasia = boot.rahasia || {};
 
-    var isAdmin = STATE.me && STATE.me.role === 'ADMIN';
+    var isAdmin = isAdminUser();
     $$('.admin-only').forEach(function (el) { el.hidden = !isAdmin; });
+    var pill = $('topRolePill');
+    if (pill && STATE.me) {
+      pill.hidden = false;
+      pill.textContent = isAdmin ? (API.isDemoMode() ? 'Demo · Admin' : 'Admin') : 'Peserta';
+      pill.className = 'role-pill ' + (isAdmin ? 'is-admin' : 'is-peserta');
+      pill.title = (STATE.me.nama || STATE.me.email || '') + ' (' + (isAdmin ? 'Admin' : 'Peserta') + ')';
+    }
+    if (!isAdmin && ($('page-admin').classList.contains('active') || $('page-migrasi').classList.contains('active'))) {
+      navigate('workspace');
+    }
     if (STATE.config && STATE.config.settings && STATE.config.settings.CATATAN_ETIKA) {
       $('ethicsText').textContent = STATE.config.settings.CATATAN_ETIKA;
     }
@@ -347,9 +364,13 @@
 
   function renderUsers() {
     $('userTableBody').innerHTML = STATE.users.map(function (u) {
-      return '<tr><td class="mono">' + esc(u.Email) + '</td><td>' + esc(u.Nama) + '</td><td><span class="badge b-blue">' + esc(u.Peran) + '</span></td>' +
+      var isAdm = String(u.Peran || '').toUpperCase() === 'ADMIN';
+      var lblPeran = isAdm ? 'Admin' : 'Peserta';
+      var nextPeran = isAdm ? 'MEMBER' : 'ADMIN';
+      var btnToggle = '<button class="btn sm" data-toggleuser="' + esc(u.ID_User) + '" data-nextrole="' + nextPeran + '" type="button">' + (isAdm ? 'Jadikan Peserta' : 'Jadikan Admin') + '</button>';
+      return '<tr><td class="mono">' + esc(u.Email) + '</td><td>' + esc(u.Nama) + '</td><td><span class="badge ' + (isAdm ? 'b-blue' : 'b-gray') + '">' + lblPeran + '</span></td>' +
         '<td><span class="badge ' + (u.Status === 'Aktif' ? 'b-ok' : 'b-bad') + '">' + esc(u.Status) + '</span></td>' +
-        '<td><button class="btn sm danger" data-deluser="' + esc(u.ID_User) + '">Hapus</button></td></tr>';
+        '<td><div class="row">' + btnToggle + '<button class="btn sm danger" data-deluser="' + esc(u.ID_User) + '" type="button">Hapus</button></div></td></tr>';
     }).join('');
   }
 
@@ -480,6 +501,11 @@
   function showLogin(msg) {
     API.setSession('', '');
     API.setDemoMode(false);
+    STATE.me = null;
+    STATE.aiWidget = null;
+    if ($('aiSetupContainer')) $('aiSetupContainer').innerHTML = '';
+    $$('.admin-only').forEach(function (el) { el.hidden = true; });
+    if ($('topRolePill')) $('topRolePill').hidden = true;
     $('appShell').hidden = true;
     $('loginScreen').hidden = false;
     if (msg) toast(msg, 'warn');
@@ -1069,11 +1095,22 @@
   $('btnAddUser').onclick = async function () {
     var email = prompt('Email Gmail anggota tim:'); if (!email) return;
     var nama = prompt('Nama lengkap:') || email.split('@')[0];
-    var peran = confirm('Jadikan Admin? (OK = ADMIN, Cancel = MEMBER)') ? 'ADMIN' : 'MEMBER';
+    var peran = confirm('Jadikan Admin? (OK = Admin, Cancel = Peserta)') ? 'ADMIN' : 'MEMBER';
     var r = await A.writeSync('user.simpan', { email: email, nama: nama, peran: peran, status: 'Aktif' });
     toast(r.message, r.success ? 'ok' : 'bad');
   };
   $('userTableBody').onclick = async function (e) {
+    var tg = e.target.closest('[data-toggleuser]');
+    if (tg) {
+      var u = STATE.users.find(function (x) { return x.ID_User === tg.dataset.toggleuser; });
+      if (!u) return;
+      var nextRole = tg.dataset.nextrole;
+      var nextLabel = nextRole === 'ADMIN' ? 'Admin' : 'Peserta';
+      if (!confirm('Ubah peran ' + u.Email + ' menjadi ' + nextLabel + '? Sesi aktif akun ini akan otomatis disegarkan.')) return;
+      var rUp = await A.writeSync('user.simpan', { email: u.Email, nama: u.Nama, peran: nextRole, status: u.Status || 'Aktif', institusi: u.Institusi || '' });
+      toast(rUp.message, rUp.success ? 'ok' : 'bad');
+      return;
+    }
     var d = e.target.closest('[data-deluser]');
     if (d && confirm('Hapus anggota tim ini dan cabut sesinya?')) {
       var r = await A.writeSync('user.hapus', { id: d.dataset.deluser });
