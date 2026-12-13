@@ -1490,7 +1490,7 @@
       if (e.target.closest('#btnCloseTour')) { $('demoTourBar').hidden = true; return; }
       var st = e.target.closest('[data-tour]');
       if (st) {
-        if (st.dataset.tour === 'preview') openDocPreview();
+        if (st.dataset.tour === 'preview') A.openDocPreview();
         else A.navigate(st.dataset.tour);
       }
     };
