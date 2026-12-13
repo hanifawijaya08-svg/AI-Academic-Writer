@@ -90,9 +90,10 @@ a:hover { text-decoration: underline; }
 }
 .nav-btn:hover { background: rgba(255,255,255,0.1); color: #fff; }
 .nav-btn.active { background: var(--primary); color: #fff; }
+.nav-btn.admin-only:not(.active) { border: 1px solid rgba(251, 191, 36, 0.35); color: #FDE68A; }
 .nav-btn .cnt { font-family: var(--f-mono); font-size: 11px; background: rgba(255,255,255,0.16); padding: 1px 6px; border-radius: 999px; }
 .top-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.ai-chip-top {
+.ai-chip-top { max-width: 220px; overflow: hidden; text-overflow: ellipsis;
   display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 999px;
   background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.16); color: #E2E8F0;
   font-family: var(--f-mono); font-size: 11.5px; cursor: pointer; white-space: nowrap;
@@ -254,10 +255,12 @@ a:hover { text-decoration: underline; }
 .overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.52); display: grid; place-items: center; padding: 16px; z-index: 100; }
 .dialog { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--sh-md); width: min(620px, 100%); max-height: 90vh; overflow-y: auto; padding: 20px; display: grid; gap: 14px; }
 
-/* RESPONSIVE */
+/* RESPONSIVE: Baris 2 navigasi <= 1480px agar semua 8 tab (termasuk Migrasi DB & Admin) 100% terlihat */
+@media (max-width: 1480px) {
+  .topbar { height: auto; flex-wrap: wrap; padding: 8px 16px; row-gap: 8px; }
+  .nav-tabs { order: 3; flex: 1 0 100%; border-top: 1px solid rgba(255,255,255,0.12); padding-top: 7px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.3) transparent; }
+}
 @media (max-width: 980px) {
-  .topbar { height: auto; flex-wrap: wrap; padding: 10px 14px; row-gap: 8px; }
-  .nav-tabs { order: 3; flex: 1 0 100%; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 8px; }
   .ws-grid { grid-template-columns: minmax(0, 1fr); }
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid-3 { grid-template-columns: minmax(0, 1fr); }
@@ -267,7 +270,7 @@ a:hover { text-decoration: underline; }
   .grid-2 { grid-template-columns: minmax(0, 1fr); }
   .topbar { padding: 8px 12px; }
   .main-wrap { padding: 12px; }
-  .ai-chip-top { display: none; }
+  .ai-chip-top { max-width: 220px; overflow: hidden; text-overflow: ellipsis; display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 /* UI/UX PRO MAX: 5-STATE INTERACTION FEEDBACK & TURBO2 SKELETON/RELOAD */
