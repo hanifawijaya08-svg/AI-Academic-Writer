@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=2.6.9-turbo2">
+  <link rel="stylesheet" href="css/style.css?v=2.7.0-turbo2">
 </head>
 <body>
 
@@ -27,7 +27,7 @@
         <li><span>✓</span><span><b>100% Hitung Deterministik:</b> Regresi, R², LOD/LOQ, Mean ± SD &amp; ANOVA eksak.</span></li>
         <li><span>✓</span><span><b>Multi-AI Hybrid:</b> Gemini, Groq, OpenRouter &amp; Mistral dengan failover 429 otomatis.</span></li>
       </ul>
-      <div style="font-size:11.5px;color:#94A3B8">Versi 2.6.9-turbo2 · 14 Agen · OpenRouter OAuth · Admin/Peserta · GAS Turbo2</div>
+      <div style="font-size:11.5px;color:#94A3B8">Versi 2.7.0-turbo2 · 14 Agen · OpenRouter OAuth · Admin/Peserta · GAS Turbo2</div>
     </div>
 
     <div class="login-form">
@@ -135,6 +135,17 @@
             <button class="btn sm" id="btnDocPreview" type="button" style="border-color:var(--primary);color:var(--primary);font-weight:600">Pratinjau Dokumen</button>
             <button class="btn sm primary" id="btnDocsExport" type="button">Ekspor ke Docs</button>
             <button class="btn sm navy" id="btnSlidesCreate" type="button">Buat Slide Seminar</button>
+          </div>
+          <div class="chapter-bar" id="chapterBar">
+            <button class="ch-pill active" type="button" data-ch="ALL">Utuh</button>
+            <button class="ch-pill" type="button" data-ch="ABSTRAK">Abstrak</button>
+            <button class="ch-pill" type="button" data-ch="BAB 1">Bab 1</button>
+            <button class="ch-pill" type="button" data-ch="BAB 2">Bab 2</button>
+            <button class="ch-pill" type="button" data-ch="BAB 3">Bab 3</button>
+            <button class="ch-pill" type="button" data-ch="BAB 4">Bab 4</button>
+            <button class="ch-pill" type="button" data-ch="BAB 5">Bab 5</button>
+            <span class="autosave-pill" id="autosaveStatus">Draf siap</span>
+            <a class="btn sm" id="btnOpenLastDoc" href="#" target="_blank" rel="noopener" hidden style="border-color:var(--ok);color:var(--ok)">Buka Docs ↗</a>
           </div>
           <textarea id="docEditor" class="doc-editor" placeholder="Tulis atau tempel draf skripsi/tesis/jurnal di sini — atau klik 'Baca Docs' untuk menarik langsung dari Google Docs Anda. Blok sebagian kalimat lalu jalankan Parafrase / Terjemah di panel kanan."></textarea>
           <div class="doc-stats">
@@ -670,10 +681,11 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script defer src="js/config.js?v=2.6.9-turbo2"></script>
-<script defer src="js/api.js?v=2.6.9-turbo2"></script>
-<script defer src="js/math-lab.js?v=2.6.9-turbo2"></script>
-<script defer src="js/ai-setup.js?v=2.6.9-turbo2"></script>
-<script defer src="js/app.js?v=2.6.9-turbo2"></script>
+<script defer src="js/config.js?v=2.7.0-turbo2"></script>
+<script defer src="js/api.js?v=2.7.0-turbo2"></script>
+<script defer src="js/math-lab.js?v=2.7.0-turbo2"></script>
+<script defer src="js/ai-setup.js?v=2.7.0-turbo2"></script>
+<script defer src="js/docx-export.js?v=2.7.0-turbo2"></script>
+<script defer src="js/app.js?v=2.7.0-turbo2"></script>
 </body>
 </html>

@@ -657,6 +657,84 @@
     $('statWords').textContent = words + ' kata';
     $('statSel').textContent = selWords + ' kata';
     $('statChars').textContent = v.length.toLocaleString('id-ID');
+    updateChapterPills(v);
+  }
+
+  var CHAPTER_DEFS = {
+    ABSTRAK: { re: /^ABSTRAK\b/im, starter: 'ABSTRAK\nRingkasan tujuan penelitian, metode, hasil utama, dan kesimpulan (150-250 kata).\nKata Kunci: kata kunci 1, kata kunci 2, kata kunci 3' },
+    'BAB 1': { re: /^BAB\s+(?:1|I)\b/im, starter: 'BAB 1. PENDAHULUAN\n1.1 Latar Belakang\nUraikan masalah utama penelitian dan urgensi kajian berdasarkan pustaka terverifikasi.\n\n1.2 Rumusan Masalah\n1. Bagaimana ...?\n\n1.3 Tujuan Penelitian\nMenganalisis ...' },
+    'BAB 2': { re: /^BAB\s+(?:2|II)\b/im, starter: 'BAB 2. TINJAUAN PUSTAKA\n2.1 Landasan Teori\nRingkas teori kunci dan penelitian terdahulu dari menu Pustaka Anda.' },
+    'BAB 3': { re: /^BAB\s+(?:3|III)\b/im, starter: 'BAB 3. METODOLOGI PENELITIAN\n3.1 Alat dan Bahan\nCantumkan spesifikasi alat, merek, serta kemurnian bahan.\n\n3.2 Prosedur dan Analisis Data\nJelaskan tahapan pengujian dan analisis statistik (mis. One-Way ANOVA).' },
+    'BAB 4': { re: /^BAB\s+(?:4|IV)\b/im, starter: 'BAB 4. HASIL DAN PEMBAHASAN\n4.1 Analisis Data Eksperimen\nSajikan hasil hitung deterministik dari menu Data Lab dan bandingkan dengan literatur.' },
+    'BAB 5': { re: /^BAB\s+(?:5|V)\b/im, starter: 'BAB 5. KESIMPULAN DAN SARAN\n5.1 Kesimpulan\nJawab setiap poin rumusan masalah secara ringkas berdasarkan temuan Bab 4.\n\n5.2 Saran\nRekomendasi penelitian lanjutan.' }
+  };
+
+  function updateChapterPills(text) {
+    var bar = $('chapterBar'); if (!bar) return;
+    var v = text !== undefined ? text : (($('docEditor') && $('docEditor').value) || '');
+    bar.querySelectorAll('[data-ch]').forEach(function (btn) {
+      var ch = btn.dataset.ch;
+      if (ch === 'ALL') { btn.classList.toggle('has-content', v.trim().length > 0); return; }
+      var def = CHAPTER_DEFS[ch];
+      btn.classList.toggle('has-content', !!(def && def.re.test(v)));
+    });
+  }
+
+  function draftStorageKey() {
+    var email = (STATE.me && STATE.me.email) || (API.loadSession && API.loadSession().email) || 'anon';
+    return 'acw:draft:' + String(email).toLowerCase();
+  }
+
+  var _autoSaveTimer = null;
+  function saveLocalDraft() {
+    if (API.isDemoMode() || $('appShell').hidden) return;
+    try {
+      var payload = {
+        text: ($('docEditor') && $('docEditor').value) || '',
+        docUrl: ($('wsDocUrl') && $('wsDocUrl').value) || '',
+        topic: ($('inTopic') && $('inTopic').value) || '',
+        ts: Date.now()
+      };
+      localStorage.setItem(draftStorageKey(), JSON.stringify(payload));
+      var d = new Date(payload.ts);
+      var hhmm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      if ($('autosaveStatus')) $('autosaveStatus').textContent = 'Tersimpan otomatis ' + hhmm;
+    } catch (e) { }
+  }
+
+  function scheduleAutoSave() {
+    if (API.isDemoMode() || $('appShell').hidden) return;
+    if ($('autosaveStatus')) $('autosaveStatus').textContent = 'Menyimpan...';
+    if (_autoSaveTimer) clearTimeout(_autoSaveTimer);
+    _autoSaveTimer = setTimeout(saveLocalDraft, 450);
+  }
+
+  function restoreLocalDraft() {
+    if (API.isDemoMode()) return;
+    try {
+      var raw = localStorage.getItem(draftStorageKey());
+      if (!raw) {
+        if ($('autosaveStatus')) $('autosaveStatus').textContent = 'Auto-save aktif';
+        return;
+      }
+      var d = JSON.parse(raw);
+      if (d && d.text && $('docEditor') && !$('docEditor').value.trim()) {
+        $('docEditor').value = d.text;
+        if (d.docUrl && $('wsDocUrl') && !$('wsDocUrl').value) $('wsDocUrl').value = d.docUrl;
+        if (d.topic && $('inTopic') && !$('inTopic').value) $('inTopic').value = d.topic;
+        updateEditorStats();
+        var dt = new Date(d.ts || Date.now());
+        var hhmm = String(dt.getHours()).padStart(2, '0') + ':' + String(dt.getMinutes()).padStart(2, '0');
+        if ($('autosaveStatus')) $('autosaveStatus').textContent = 'Dipulihkan · ' + hhmm;
+      }
+    } catch (e) { }
+  }
+
+  function setLastDocLink(url) {
+    var a = $('btnOpenLastDoc');
+    if (!a) return;
+    if (url && /^https:\/\//i.test(url)) { a.href = url; a.hidden = false; }
+    else { a.href = '#'; a.hidden = true; }
   }
 
   function getSelectedInEditor() {
@@ -683,6 +761,8 @@
     var route = (location.hash || '').replace(/^#\/?/, '') || 'workspace';
     A.navigate(A._pendingOrOAuth ? 'ai' : route);
     if (typeof A.runLabCalcLocal === 'function') A.runLabCalcLocal();
+    restoreLocalDraft();
+    updateChapterPills();
     if (A._pendingOrOAuth) {
       var pend = A._pendingOrOAuth;
       A._pendingOrOAuth = null;
@@ -708,6 +788,9 @@
     $$('.admin-only').forEach(function (el) { el.hidden = true; });
     $$('.demo-only').forEach(function (el) { el.hidden = true; });
     if ($('topRolePill')) $('topRolePill').hidden = true;
+    if ($('autosaveStatus')) $('autosaveStatus').textContent = 'Draf siap';
+    setLastDocLink('');
+    updateChapterPills('');
     $('appShell').hidden = true;
     $('loginScreen').hidden = false;
     if (msg) toast(msg, 'warn');
@@ -838,6 +921,8 @@
       $('migReportBox').innerHTML = '<div style="font-size:12px;color:var(--ink-2)">Contoh siap uji: klik <b>1. Pindai (Dry-Run)</b> di atas untuk melihat simulasi pencocokan data dari spreadsheet versi lama secara aman (Read-Only).</div>';
     }
 
+    if ($('autosaveStatus')) $('autosaveStatus').textContent = 'Mode Demo (contoh siap ubah)';
+    updateChapterPills();
     // Pastikan strip alur uji coba terlihat saat baru masuk Mode Demo
     if ($('demoTourBar')) $('demoTourBar').hidden = false;
   }
@@ -914,6 +999,47 @@
   ['input', 'keyup', 'mouseup', 'select'].forEach(function (ev) {
     $('docEditor').addEventListener(ev, updateEditorStats);
   });
+  $('docEditor').addEventListener('input', scheduleAutoSave);
+  if ($('wsDocUrl')) $('wsDocUrl').addEventListener('input', scheduleAutoSave);
+  if ($('inTopic')) $('inTopic').addEventListener('input', scheduleAutoSave);
+
+  if ($('chapterBar')) {
+    $('chapterBar').onclick = function (e) {
+      var btn = e.target.closest('[data-ch]');
+      if (!btn) return;
+      var ch = btn.dataset.ch;
+      $('chapterBar').querySelectorAll('[data-ch]').forEach(function (b) { b.classList.toggle('active', b === btn); });
+      var ta = $('docEditor');
+      if (!ta) return;
+      if (ch === 'ALL') {
+        ta.focus(); ta.setSelectionRange(0, 0); ta.scrollTop = 0;
+        return;
+      }
+      var def = CHAPTER_DEFS[ch];
+      if (!def) return;
+      var val = ta.value || '';
+      var m = def.re.exec(val);
+      if (m) {
+        var idx = m.index;
+        var lineEnd = val.indexOf('\n', idx);
+        ta.focus();
+        ta.setSelectionRange(idx, lineEnd > idx ? lineEnd : idx + m[0].length);
+        var beforeLines = val.slice(0, idx).split('\n').length - 1;
+        ta.scrollTop = Math.max(0, beforeLines * 22 - 40);
+        toast('Melompat ke bagian ' + ch + '.', 'ok');
+      } else {
+        var sep = val.trim() ? '\n\n' : '';
+        var insertAt = val.length + sep.length;
+        ta.value = val + sep + def.starter;
+        ta.focus();
+        ta.setSelectionRange(insertAt, insertAt + def.starter.split('\n')[0].length);
+        ta.scrollTop = ta.scrollHeight;
+        updateEditorStats();
+        scheduleAutoSave();
+        toast('Kerangka ' + ch + ' ditambahkan ke Editor.', 'ok');
+      }
+    };
+  }
 
   /* ==================== WORKSPACE: DOCS, COACH & 12 SKILL ==================== */
   $('btnSampleDoc').onclick = function () {
@@ -987,16 +1113,44 @@
     }).join('');
   }
 
+  function getActiveTemplate() {
+    return STATE.templates.find(function (t) { return t.Aktif === 'Ya'; }) || STATE.templates[0] || null;
+  }
+
   function openDocPreview() {
     if (typeof A.runLabCalcLocal === 'function' && !STATE.lastLabResult) A.runLabCalcLocal();
-    var tpl = STATE.templates.find(function (t) { return t.Aktif === 'Ya'; }) || STATE.templates[0] || null;
-    var gaya = (tpl && tpl.Gaya_Sitasi) || 'APA 7th';
+    var tpl = getActiveTemplate();
+    var st = (window.DocxExport && DocxExport.parseTemplateStyle) ? DocxExport.parseTemplateStyle(tpl) : {
+      font: (tpl && tpl.Font) || 'Times New Roman', fontPt: Number(tpl && tpl.Ukuran_Font) || 12,
+      spasi: Number(String((tpl && tpl.Spasi) || '1.5').replace(',', '.')) || 1.5,
+      margin: { top: 4, bottom: 3, left: 4, right: 3 }, gaya: (tpl && tpl.Gaya_Sitasi) || 'APA 7th',
+      nama: (tpl && tpl.Nama_Template) || 'Standar Akademik'
+    };
+    var gaya = st.gaya;
     var docText = ($('docEditor') && $('docEditor').value.trim()) || '';
     var svgEl = $('labSvgBox') ? $('labSvgBox').querySelector('svg') : null;
     var svgHtml = svgEl ? svgEl.outerHTML : '';
     var coachScore = ($('coachScore') && $('coachScore').textContent) || '--/100';
     var labHtml = buildLabTableHtml(STATE.lastLabResult);
     var labNoteHtml = $('labAiOut') ? $('labAiOut').innerHTML : '';
+    var labNotePlain = $('labAiOut') ? ($('labAiOut').innerText || '').trim() : '';
+    var labTitleVal = ($('labTitle') && $('labTitle').value) || 'Eksperimen';
+    var labCondVal = ($('labCond') && $('labCond').value) || '-';
+    var hasAi = !!(STATE.lastOutput && STATE.lastOutput.trim());
+    var hasLab = !!labHtml;
+    var hasBib = STATE.pustaka.length > 0;
+
+    // Terapkan gaya visual Template Aktif (font, ukuran, spasi, proporsi margin) ke kertas A4
+    var fontStack = /arial|calibri|helvetica|sans/i.test(st.font)
+      ? ("'" + st.font.replace(/'/g, '') + "', 'Plus Jakarta Sans', Arial, sans-serif")
+      : ("'" + st.font.replace(/'/g, '') + "', Georgia, serif");
+    var pxSize = Math.round(st.fontPt * 1.25 * 10) / 10;
+    var padTop = Math.round(st.margin.top * 9);
+    var padBot = Math.round(st.margin.bottom * 9);
+    var padLeft = Math.round(st.margin.left * 11);
+    var padRight = Math.round(st.margin.right * 11);
+
+    var optsState = { includeAi: hasAi, includeLab: hasLab, includeBib: hasBib };
 
     var ov = document.createElement('div');
     ov.className = 'overlay doc-preview-ov';
@@ -1005,43 +1159,73 @@
     ov.innerHTML =
       '<div class="dialog doc-preview-dlg">' +
         '<div class="preview-toolbar">' +
-          '<div><b>Pratinjau Dokumen Ilmiah (Output Akhir)</b><div style="font-size:11.5px;color:#CBD5E1">Gabungan naskah ter-render, analisis Data Lab + grafik, dan Daftar Pustaka otomatis</div></div>' +
+          '<div><b>Pratinjau Dokumen Ilmiah (Output Akhir)</b><div style="font-size:11.5px;color:#CBD5E1">Format otomatis mengikuti Template Aktif · siap unduh Word (.DOCX), PDF, atau Google Docs</div></div>' +
           '<div class="row">' +
-            '<button class="btn sm primary" type="button" data-prev-print>Cetak / Simpan PDF</button>' +
-            '<button class="btn sm" type="button" data-prev-copy style="background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.25);color:#fff">Salin Teks</button>' +
+            '<button class="btn sm emerald" type="button" data-prev-docx>Unduh .DOCX</button>' +
+            '<button class="btn sm primary" type="button" data-prev-print>Cetak / PDF</button>' +
+            '<button class="btn sm" type="button" data-prev-copy style="background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.25);color:#fff">Salin</button>' +
             '<button class="btn sm" type="button" data-prev-docs style="background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.25);color:#fff">Ekspor Docs</button>' +
+            '<a class="btn sm emerald" data-prev-open-doc href="#" target="_blank" rel="noopener" hidden>Buka Docs ↗</a>' +
             '<button class="btn sm" type="button" data-close style="background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.25);color:#fff" aria-label="Tutup">✕</button>' +
           '</div>' +
         '</div>' +
+        '<div class="preview-opts">' +
+          '<span style="font-weight:700;color:var(--navy)">Sertakan di Output:</span>' +
+          '<label class="preview-chk"><input type="checkbox" data-opt="includeAi"' + (optsState.includeAi ? ' checked' : '') + (hasAi ? '' : ' disabled') + '> Draf AI Terbaru</label>' +
+          '<label class="preview-chk"><input type="checkbox" data-opt="includeLab"' + (optsState.includeLab ? ' checked' : '') + (hasLab ? '' : ' disabled') + '> Tabel &amp; Grafik Data Lab</label>' +
+          '<label class="preview-chk"><input type="checkbox" data-opt="includeBib"' + (optsState.includeBib ? ' checked' : '') + (hasBib ? '' : ' disabled') + '> Daftar Pustaka (' + STATE.pustaka.length + ')</label>' +
+          '<span class="mono" style="margin-left:auto;font-size:11px;color:var(--muted)">' + esc(st.font) + ' ' + esc(st.fontPt) + 'pt · Spasi ' + esc(st.spasi) + ' · ' + esc(gaya) + '</span>' +
+        '</div>' +
         '<div class="preview-scroll">' +
-          '<article class="paper-sheet" id="docPreviewPaper">' +
-            '<div class="paper-meta">' +
-              '<div class="row" style="justify-content:space-between"><b>Template Aktif: ' + esc(tpl ? tpl.Nama_Template : 'Standar Akademik') + '</b><span class="badge b-blue">Sitasi ' + esc(gaya) + '</span></div>' +
-              '<div>Format: ' + esc(tpl ? (tpl.Font + ' ' + tpl.Ukuran_Font + ' pt · Spasi ' + tpl.Spasi + ' · Margin ' + tpl.Margin_Cm + ' cm') : 'Times New Roman 12 pt · Spasi 1,5') + '</div>' +
-              '<div class="row" style="gap:8px;margin-top:2px">' +
-                '<span class="badge b-ok">Research Coach: ' + esc(coachScore) + '</span>' +
-                '<span class="badge b-blue">Pustaka Terverifikasi: ' + STATE.pustaka.length + ' sumber</span>' +
-                (STATE.lab.length ? '<span class="badge b-gray">Data Lab: ' + STATE.lab.length + ' eksperimen</span>' : '') +
-              '</div>' +
-            '</div>' +
-            (docText ? renderAcademicDoc(docText) : '<p style="color:#64748B;font-style:italic">Editor naskah masih kosong. Tulis naskah atau muat contoh di Workspace.</p>') +
-            (STATE.lastOutput ? (
-              '<div class="paper-sec-title">Output Draf AI Terbaru (Siap Disisipkan ke Naskah)</div>' +
-              '<div style="background:#F8FAFC;border:1px dashed #93C5FD;border-radius:6px;padding:12px 14px">' + A.renderMd(STATE.lastOutput) + '</div>'
-            ) : '') +
-            (labHtml ? (
-              '<div class="paper-sec-title">Lampiran Hasil Hitung Eksak &amp; Analisis Data Lab — ' + esc(($('labTitle') && $('labTitle').value) || 'Eksperimen') + '</div>' +
-              '<p style="font-size:13px;font-family:\'Plus Jakarta Sans\',sans-serif;color:#475569;margin-bottom:6px">Kondisi: ' + esc(($('labCond') && $('labCond').value) || '-') + '</p>' +
-              labHtml +
-              (svgHtml ? '<div class="paper-chart">' + svgHtml + '</div>' : '') +
-              (labNoteHtml ? '<div style="margin-top:10px;font-family:\'Plus Jakarta Sans\',sans-serif;font-size:13px">' + labNoteHtml + '</div>' : '')
-            ) : '') +
-            '<div class="paper-sec-title">Daftar Pustaka Otomatis (' + esc(gaya) + ' · ' + STATE.pustaka.length + ' Referensi Terverifikasi)</div>' +
-            formatBibPreview(STATE.pustaka, gaya) +
-            '<p style="margin-top:22px;padding-top:10px;border-top:1px solid #E2E8F0;font-family:\'Plus Jakarta Sans\',sans-serif;font-size:11px;color:#64748B;font-style:italic">Pratinjau dibuat oleh AI Academic Workspace — seluruh angka lab dihitung deterministik, rumus kimia &amp; sitasi wajib diverifikasi ulang oleh penulis dan dosen pembimbing.</p>' +
-          '</article>' +
+          '<article class="paper-sheet" id="docPreviewPaper"></article>' +
         '</div>' +
       '</div>';
+
+    var paperEl = ov.querySelector('#docPreviewPaper');
+    paperEl.style.fontFamily = fontStack;
+    paperEl.style.fontSize = pxSize + 'px';
+    paperEl.style.lineHeight = String(st.spasi);
+    if (window.innerWidth > 740) {
+      paperEl.style.padding = padTop + 'px ' + padRight + 'px ' + padBot + 'px ' + padLeft + 'px';
+    }
+
+    function renderPaper() {
+      paperEl.innerHTML =
+        '<div class="paper-meta">' +
+          '<div class="row" style="justify-content:space-between"><b>Template Aktif: ' + esc(st.nama) + '</b><span class="badge b-blue">Sitasi ' + esc(gaya) + '</span></div>' +
+          '<div>Format diterapkan: ' + esc(st.font) + ' ' + esc(st.fontPt) + ' pt · Spasi ' + esc(st.spasi) + ' · Margin ' + esc(st.margin.top + '-' + st.margin.bottom + '-' + st.margin.left + '-' + st.margin.right) + ' cm</div>' +
+          '<div class="row" style="gap:8px;margin-top:2px">' +
+            '<span class="badge b-ok">Research Coach: ' + esc(coachScore) + '</span>' +
+            '<span class="badge b-blue">Pustaka Terverifikasi: ' + STATE.pustaka.length + ' sumber</span>' +
+            (STATE.lab.length ? '<span class="badge b-gray">Data Lab: ' + STATE.lab.length + ' eksperimen</span>' : '') +
+          '</div>' +
+        '</div>' +
+        (docText ? renderAcademicDoc(docText) : '<p style="color:#64748B;font-style:italic">Editor naskah masih kosong. Tulis naskah atau muat contoh di Workspace.</p>') +
+        (optsState.includeAi && hasAi ? (
+          '<div class="paper-sec-title">Output Draf AI Terbaru (Siap Disisipkan ke Naskah)</div>' +
+          '<div style="background:#F8FAFC;border:1px dashed #93C5FD;border-radius:6px;padding:12px 14px">' + A.renderMd(STATE.lastOutput) + '</div>'
+        ) : '') +
+        (optsState.includeLab && hasLab ? (
+          '<div class="paper-sec-title">Lampiran Hasil Hitung Eksak &amp; Analisis Data Lab — ' + esc(labTitleVal) + '</div>' +
+          '<p style="font-size:13px;font-family:\'Plus Jakarta Sans\',sans-serif;color:#475569;margin-bottom:6px">Kondisi: ' + esc(labCondVal) + '</p>' +
+          labHtml +
+          (svgHtml ? '<div class="paper-chart">' + svgHtml + '</div>' : '') +
+          (labNoteHtml ? '<div style="margin-top:10px;font-family:\'Plus Jakarta Sans\',sans-serif;font-size:13px">' + labNoteHtml + '</div>' : '')
+        ) : '') +
+        (optsState.includeBib ? (
+          '<div class="paper-sec-title">Daftar Pustaka Otomatis (' + esc(gaya) + ' · ' + STATE.pustaka.length + ' Referensi Terverifikasi)</div>' +
+          formatBibPreview(STATE.pustaka, gaya)
+        ) : '') +
+        '<p style="margin-top:22px;padding-top:10px;border-top:1px solid #E2E8F0;font-family:\'Plus Jakarta Sans\',sans-serif;font-size:11px;color:#64748B;font-style:italic">Pratinjau dibuat oleh AI Academic Workspace — seluruh angka lab dihitung deterministik, rumus kimia &amp; sitasi wajib diverifikasi ulang oleh penulis dan dosen pembimbing.</p>';
+    }
+    renderPaper();
+
+    ov.querySelectorAll('[data-opt]').forEach(function (chk) {
+      chk.onchange = function () {
+        optsState[chk.dataset.opt] = chk.checked;
+        renderPaper();
+      };
+    });
 
     function tutup() {
       document.removeEventListener('keydown', onEsc);
@@ -1052,18 +1236,71 @@
     ov.onclick = function (ev) {
       if (ev.target === ov || ev.target.closest('[data-close]')) tutup();
     };
+    ov.querySelector('[data-prev-docx]').onclick = async function () {
+      if (!window.DocxExport) { toast('Modul ekspor Word belum siap.', 'bad'); return; }
+      var btn = this;
+      btn.disabled = true;
+      var oldLbl = btn.textContent;
+      btn.textContent = 'Menyiapkan .DOCX...';
+      try {
+        var titleVal = ($('inTopic') && $('inTopic').value.trim()) || 'Naskah_Ilmiah';
+        var info = await DocxExport.downloadDocx({
+          docText: docText,
+          aiDraft: STATE.lastOutput || '',
+          includeAi: optsState.includeAi,
+          includeLab: optsState.includeLab,
+          includeBib: optsState.includeBib,
+          labTitle: labTitleVal,
+          labCond: labCondVal,
+          labResult: STATE.lastLabResult,
+          labAnalysisText: labNotePlain,
+          svgEl: svgEl,
+          pustaka: STATE.pustaka,
+          template: tpl
+        }, titleVal);
+        toast('File Word "' + info.filename + '" berhasil diunduh (' + Math.round(info.size / 1024) + ' KB' + (info.hasChart ? ' + Grafik' : '') + ').', 'ok');
+      } catch (err) {
+        toast('Gagal membuat .DOCX: ' + err.message, 'bad');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = oldLbl;
+      }
+    };
     ov.querySelector('[data-prev-print]').onclick = function () { window.print(); };
     ov.querySelector('[data-prev-copy]').onclick = function () {
-      var plain = ($('docPreviewPaper') && $('docPreviewPaper').innerText) || docText;
-      navigator.clipboard.writeText(plain).then(function () { toast('Seluruh naskah & daftar pustaka rapi disalin.', 'ok'); });
+      var plain = (paperEl && paperEl.innerText) || docText;
+      navigator.clipboard.writeText(plain).then(function () { toast('Seluruh naskah & bagian terpilih disalin.', 'ok'); });
     };
     ov.querySelector('[data-prev-docs]').onclick = function () {
       if (API.isDemoMode()) {
-        toast('Di versi login nyata, tombol ini langsung membuat/memperbarui Google Docs lengkap dengan rumus kimia & Daftar Pustaka.', 'ok');
-      } else {
-        tutup();
-        $('btnDocsExport').click();
+        toast('Di versi Live, tombol ini langsung membuat Google Docs utuh + Daftar Pustaka. Di Mode Demo Anda sudah bisa klik Unduh .DOCX atau Cetak/PDF!', 'ok');
+        return;
       }
+      var btn = this;
+      var labMd = (optsState.includeLab && STATE.lastLabResult && window.MathLab)
+        ? MathLab.toMarkdownTable(STATE.lastLabResult, labTitleVal) : '';
+      A.runBusy(btn, async function () {
+        var r = await API.call('docs.ekspor', {
+          docId: $('wsDocUrl').value.trim(),
+          content: docText,
+          title: ($('inTopic') && $('inTopic').value.trim()) || 'Draf Karya Ilmiah',
+          includeAi: optsState.includeAi,
+          aiDraft: optsState.includeAi ? (STATE.lastOutput || '') : '',
+          includeLab: optsState.includeLab,
+          labMarkdown: labMd,
+          includeBib: optsState.includeBib,
+          bibStyle: gaya,
+          template: tpl
+        });
+        if (!r.success) { toast(r.message, 'bad'); return; }
+        var docUrl = (r.data && r.data.url) || '';
+        $('wsDocUrl').value = docUrl || (r.data && r.data.docId) || '';
+        setLastDocLink(docUrl);
+        var openBtn = ov.querySelector('[data-prev-open-doc]');
+        if (openBtn && docUrl) { openBtn.href = docUrl; openBtn.hidden = false; }
+        saveLocalDraft();
+        toast(r.message, 'ok');
+      });
     };
     document.body.appendChild(ov);
   }
@@ -1074,13 +1311,24 @@
   $('btnDocsExport').onclick = function () {
     if (API.isDemoMode()) {
       openDocPreview();
-      toast('Mode Demo: menampilkan Pratinjau Dokumen siap cetak & ekspor Google Docs!', 'ok');
+      toast('Mode Demo: menampilkan Pratinjau Dokumen siap unduh .DOCX & cetak PDF!', 'ok');
       return;
     }
+    var tpl = getActiveTemplate();
     A.runBusy(this, async function () {
-      var r = await API.call('docs.ekspor', { docId: $('wsDocUrl').value.trim(), content: $('docEditor').value, title: $('inTopic').value.trim() || 'Draf Karya Ilmiah' });
+      var r = await API.call('docs.ekspor', {
+        docId: $('wsDocUrl').value.trim(),
+        content: $('docEditor').value,
+        title: $('inTopic').value.trim() || 'Draf Karya Ilmiah',
+        includeBib: STATE.pustaka.length > 0,
+        bibStyle: (tpl && tpl.Gaya_Sitasi) || 'APA 7th',
+        template: tpl
+      });
       if (!r.success) { toast(r.message, 'bad'); return; }
-      $('wsDocUrl').value = r.data.url || r.data.docId || '';
+      var docUrl = (r.data && r.data.url) || '';
+      $('wsDocUrl').value = docUrl || (r.data && r.data.docId) || '';
+      setLastDocLink(docUrl);
+      saveLocalDraft();
       toast(r.message, 'ok');
     });
   };
