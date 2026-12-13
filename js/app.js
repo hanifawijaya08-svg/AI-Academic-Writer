@@ -1363,7 +1363,7 @@
   var STAR_LABELS = ['', '1/5 — Perlu banyak perbaikan', '2/5 — Cukup, masih kurang', '3/5 — Lumayan membantu', '4/5 — Bagus & bermanfaat', '5/5 — Sangat puas & siap pakai!'];
   function setFbStars(n) {
     STATE.fbRating = n;
-    $$('#fbStarRow .star-btn').forEach(function (b) { b.classList.toggle('on', Number(b.dataset.star) <= n); });
+    A.$$('#fbStarRow .star-btn').forEach(function (b) { b.classList.toggle('on', Number(b.dataset.star) <= n); });
     if ($('fbStarHint')) $('fbStarHint').textContent = STAR_LABELS[n] || 'Klik salah satu bintang';
   }
   if ($('fbStarRow')) {
@@ -1380,7 +1380,7 @@
       if (!minatEl) { toast('Pilih tingkat minat Anda terlebih dahulu.', 'warn'); return; }
       var kritik = $('fbKritik').value.trim();
       if (kritik.length < 5) { toast('Tuliskan kritik atau saran minimal 5 karakter.', 'warn'); $('fbKritik').focus(); return; }
-      var fitur = $$('input[name="fbFitur"]:checked').map(function (c) { return c.value; });
+      var fitur = A.$$('input[name="fbFitur"]:checked').map(function (c) { return c.value; });
       A.runBusy($('btnSubmitFb'), async function () {
         var payload = {
           rating: STATE.fbRating,
