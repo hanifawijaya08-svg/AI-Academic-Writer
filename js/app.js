@@ -15,6 +15,8 @@
 
   var STATE = {
     me: null, config: null, ai: [], pustaka: [], templates: [], lab: [], gap: [], bimbingan: [], users: [], rahasia: {},
+    feedback: { total: 0, rataRating: 0, sangatBerminat: 0, berminat: 0, rows: [] },
+    demoRole: 'MEMBER', fbRating: 0,
     lastOutput: '', lastLabResult: null, lastSelStart: 0, lastSelEnd: 0, busy: false, aiWidget: null
   };
 
@@ -114,16 +116,53 @@
       { id: 'AI-003', penyedia: 'OpenRouter', model: 'openrouter/free', modelTim: 'openrouter/free', endpoint: 'https://openrouter.ai/api/v1', batas: 'Login Gmail 1-klik (OAuth PKCE)', urutan: 3, aktif: true, jenis: 'openai', preset: 'openrouter', punyaKunci: false, punyaKunciPribadi: false, sumberKunci: '', kunci: '', oauthUrl: 'https://openrouter.ai/auth', oauthVia: '', oauthInfo: {}, hariIni: 0, berhasil: 0, gagal: 0, rataMs: 0, kunciUrl: 'https://openrouter.ai/settings/keys' },
       { id: 'AI-004', penyedia: 'Mistral', model: 'mistral-small-latest', modelTim: 'mistral-small-latest', endpoint: 'https://api.mistral.ai/v1', batas: 'Stabil untuk JSON & terjemahan', urutan: 4, aktif: false, jenis: 'openai', preset: 'mistral', punyaKunci: false, sumberKunci: '', kunci: '', hariIni: 0, berhasil: 0, gagal: 0, rataMs: 0, kunciUrl: 'https://console.mistral.ai/api-keys' }
     ];
+    var demoUsers = STATE.users.length ? STATE.users : [
+      { ID_User: 'USR-001', Email: 'ketua.tim@gmail.com', Nama: 'Ketua Tim (Demo)', Peran: 'ADMIN', Status: 'Aktif' },
+      { ID_User: 'USR-002', Email: 'peserta.demo@gmail.com', Nama: 'Peserta Demo', Peran: 'MEMBER', Status: 'Aktif' }
+    ];
     if (action === 'bootstrap') {
-      return { success: true, ms: 12, data: {
-        me: { email: 'demo@tim-riset.id', nama: 'Peneliti Demo (Admin)', role: 'ADMIN' },
-        config: { app: 'AI Academic Workspace', versi: '2.4.0-turbo2', settings: { CATATAN_ETIKA: 'Mode Demo Lokal aktif — hubungkan GAS_URL di js/config.js untuk koneksi server nyata.' } },
+      var roleDemo = STATE.demoRole === 'ADMIN' ? 'ADMIN' : 'MEMBER';
+      var bootDemo = {
+        me: { email: 'demo@tim-riset.id', nama: roleDemo === 'ADMIN' ? 'Penguji Demo (Intip Admin)' : 'Penguji Demo (Peserta)', role: roleDemo },
+        config: { app: 'AI Academic Workspace', versi: '2.6.0-turbo2', settings: { CATATAN_ETIKA: 'Mode Uji Coba Interaktif (' + (roleDemo === 'ADMIN' ? 'Intip Admin' : 'Peserta') + ') — semua tombol aman dicoba tanpa login (hasil AI simulasi). Beri masukan Anda di menu Kritik & Saran!' } },
         ai: demoAi, pustaka: demoRefs, templates: demoTpls, lab: STATE.lab, gap: STATE.gap,
-        bimbingan: STATE.bimbingan.length ? STATE.bimbingan : [{ ID_Catatan: 'BIM-001', Tanggal: '2026-12-10', Bab: 'Bab 3', Masukan_Pembimbing: 'Lengkapi kemurnian reagen H2SO4 dan merek instrumen UV-Vis.', Status: 'Proses', Tindak_Lanjut: 'Sedang ditambahkan di sub-bab 3.2' }],
-        users: [{ ID_User: 'USR-001', Email: 'demo@tim-riset.id', Nama: 'Peneliti Demo', Peran: 'ADMIN', Status: 'Aktif' }],
-        rahasia: { GOOGLE_CLIENT_ID: { ada: false, nilai: '' }, APP_URL: { ada: false, nilai: '' }, ADMIN_EMAILS: { ada: true, nilai: 'demo@tim-riset.id' } }
-      } };
+        bimbingan: STATE.bimbingan.length ? STATE.bimbingan : [{ ID_Catatan: 'BIM-001', Tanggal: '2026-12-10', Bab: 'Bab 3', Masukan_Pembimbing: 'Lengkapi kemurnian reagen H2SO4 dan merek instrumen UV-Vis.', Status: 'Proses', Tindak_Lanjut: 'Sedang ditambahkan di sub-bab 3.2' }]
+      };
+      if (roleDemo === 'ADMIN') {
+        bootDemo.users = demoUsers;
+        bootDemo.rahasia = { GOOGLE_CLIENT_ID: { ada: false, nilai: '' }, APP_URL: { ada: false, nilai: '' }, ADMIN_EMAILS: { ada: true, nilai: 'ketua.tim@gmail.com' } };
+        bootDemo.feedback = STATE.feedback;
+      }
+      return { success: true, ms: 12, data: bootDemo };
     }
+    if (action === 'user.simpan') {
+      var emU = String(d.email || '').trim().toLowerCase();
+      var exU = demoUsers.find(function (x) { return x.Email.toLowerCase() === emU; });
+      if (exU) {
+        // Di Mode Demo, peserta tidak dapat dinaikkan menjadi Admin
+        if (String(exU.Peran).toUpperCase() !== 'ADMIN' && String(d.peran).toUpperCase() === 'ADMIN') {
+          return { success: false, message: 'Di Mode Demo, anggota peserta tidak dapat diubah menjadi Admin.' };
+        }
+        exU.Nama = d.nama || exU.Nama;
+        exU.Peran = String(d.peran).toUpperCase() === 'ADMIN' && String(exU.Peran).toUpperCase() === 'ADMIN' ? 'ADMIN' : 'MEMBER';
+      } else {
+        demoUsers.push({ ID_User: 'USR-00' + (demoUsers.length + 1), Email: emU, Nama: d.nama || emU.split('@')[0], Peran: 'MEMBER', Status: 'Aktif' });
+      }
+      STATE.users = demoUsers;
+      return wrapSesudah({ success: true, ms: 30, message: exU ? 'Data anggota demo diperbarui.' : 'Anggota demo ditambahkan sebagai Peserta (di Mode Demo tidak dapat menjadi Admin).' });
+    }
+    if (action === 'user.hapus') {
+      STATE.users = demoUsers.filter(function (x) { return x.ID_User !== d.id; });
+      return wrapSesudah({ success: true, ms: 25, message: 'Anggota demo dihapus.' });
+    }
+    if (action === 'feedback.kirim') {
+      var fbRow = { ID_Feedback: 'FB-DEMO-' + ((STATE.feedback.rows || []).length + 1), Waktu: new Date().toISOString(), Nama: d.nama || 'Anonim', Status_Pengguna: d.status || 'Umum', Rating: String(d.rating || 5), Tingkat_Minat: d.minat || 'Berminat', Fitur_Favorit: Array.isArray(d.fitur) ? d.fitur.join(', ') : '', Kritik_Saran: d.kritik || '', Kontak_Opsional: d.kontak || '' };
+      var rowsF = [fbRow].concat(STATE.feedback.rows || []);
+      var sumF = rowsF.reduce(function (a, b) { return a + (Number(b.Rating) || 0); }, 0);
+      STATE.feedback = { total: rowsF.length, rataRating: Math.round((sumF / rowsF.length) * 10) / 10, sangatBerminat: rowsF.filter(function (x) { return x.Tingkat_Minat === 'Sangat Berminat'; }).length, berminat: rowsF.filter(function (x) { return x.Tingkat_Minat === 'Berminat'; }).length, rows: rowsF };
+      return { success: true, ms: 40, data: { id: fbRow.ID_Feedback }, message: 'Terima kasih! Kritik & saran Anda tercatat (Mode Demo offline).' };
+    }
+    if (action === 'feedback.list') return { success: true, ms: 15, data: STATE.feedback };
     if (action === 'ai.list') return { success: true, ms: 5, data: demoAi };
     if (action === 'ai.katalog') return { success: true, ms: 3, data: { kebutuhan: 'teks', urutan: ['gemini', 'groq', 'openrouter', 'mistral'], preset: { gemini: { penyedia: 'Google Gemini', model: [{ id: 'gemini-flash-latest', ket: 'Flash terbaru', gambar: true }] }, groq: { penyedia: 'Groq', model: [{ id: 'llama-3.3-70b-versatile', ket: 'Llama 3.3 70B', gambar: false }] }, openrouter: { penyedia: 'OpenRouter', oauthUrl: 'https://openrouter.ai/auth', model: [{ id: 'openrouter/free', ket: 'Router gratis ($0)', gambar: true, gratis: true }, { id: 'google/gemini-2.5-pro', ket: 'Gemini 2.5 Pro', gambar: true, gratis: false }, { id: 'anthropic/claude-sonnet-4', ket: 'Claude Sonnet 4', gambar: true, gratis: false }, { id: 'openai/gpt-4.1', ket: 'GPT-4.1', gambar: true, gratis: false }] }, mistral: { penyedia: 'Mistral', model: [{ id: 'mistral-small-latest', ket: 'Small terbaru', gambar: true }] } } } };
     if (action === 'ai.openrouterExchange') {
@@ -263,6 +302,9 @@
       toast('Akses ditolak. Menu Admin & Migrasi DB hanya untuk peran Admin.', 'warn');
       target = 'workspace';
     }
+    if (target === 'feedback' && !API.isDemoMode()) {
+      target = 'workspace';
+    }
     $$('.page').forEach(function (p) { p.classList.toggle('active', p.id === 'page-' + target); });
     $$('.nav-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.route === target); });
     if (location.hash !== '#/' + target) history.replaceState(null, '', '#/' + target);
@@ -290,17 +332,27 @@
     STATE.bimbingan = boot.bimbingan || [];
     STATE.users = boot.users || [];
     STATE.rahasia = boot.rahasia || {};
+    if (boot.feedback) STATE.feedback = boot.feedback;
 
     var isAdmin = isAdminUser();
+    var isDemo = API.isDemoMode();
     $$('.admin-only').forEach(function (el) { el.hidden = !isAdmin; });
+    $$('.demo-only').forEach(function (el) { el.hidden = !isDemo; });
+    var btnDemoRole = $('btnDemoRoleToggle');
+    if (btnDemoRole && isDemo) {
+      btnDemoRole.textContent = isAdmin ? 'Kembali ke Peserta' : 'Lihat Mode Admin';
+    }
     var pill = $('topRolePill');
     if (pill && STATE.me) {
       pill.hidden = false;
-      pill.textContent = isAdmin ? (API.isDemoMode() ? 'Demo · Admin' : 'Admin') : 'Peserta';
+      pill.textContent = isDemo ? (isAdmin ? 'Demo · Intip Admin' : 'Demo · Peserta') : (isAdmin ? 'Admin' : 'Peserta');
       pill.className = 'role-pill ' + (isAdmin ? 'is-admin' : 'is-peserta');
       pill.title = (STATE.me.nama || STATE.me.email || '') + ' (' + (isAdmin ? 'Admin' : 'Peserta') + ')';
     }
     if (!isAdmin && ($('page-admin').classList.contains('active') || $('page-migrasi').classList.contains('active'))) {
+      navigate('workspace');
+    }
+    if (!isDemo && $('page-feedback') && $('page-feedback').classList.contains('active')) {
       navigate('workspace');
     }
     if (STATE.config && STATE.config.settings && STATE.config.settings.CATATAN_ETIKA) {
@@ -317,6 +369,7 @@
     renderBimbingan();
     renderUsers();
     renderRahasia();
+    renderFeedbackAdmin();
     renderHistory();
 
     if (!STATE.aiWidget) {
@@ -393,15 +446,39 @@
   }
 
   function renderUsers() {
+    var inDemo = API.isDemoMode();
     $('userTableBody').innerHTML = STATE.users.map(function (u) {
       var isAdm = String(u.Peran || '').toUpperCase() === 'ADMIN';
       var lblPeran = isAdm ? 'Admin' : 'Peserta';
       var nextPeran = isAdm ? 'MEMBER' : 'ADMIN';
-      var btnToggle = '<button class="btn sm" data-toggleuser="' + esc(u.ID_User) + '" data-nextrole="' + nextPeran + '" type="button">' + (isAdm ? 'Jadikan Peserta' : 'Jadikan Admin') + '</button>';
+      var btnToggle = (!isAdm && inDemo)
+        ? '<button class="btn sm" type="button" disabled title="Di Mode Demo, Peserta tidak dapat dinaikkan menjadi Admin">Khusus Peserta</button>'
+        : '<button class="btn sm" data-toggleuser="' + esc(u.ID_User) + '" data-nextrole="' + nextPeran + '" type="button">' + (isAdm ? 'Jadikan Peserta' : 'Jadikan Admin') + '</button>';
       return '<tr><td class="mono">' + esc(u.Email) + '</td><td>' + esc(u.Nama) + '</td><td><span class="badge ' + (isAdm ? 'b-blue' : 'b-gray') + '">' + lblPeran + '</span></td>' +
         '<td><span class="badge ' + (u.Status === 'Aktif' ? 'b-ok' : 'b-bad') + '">' + esc(u.Status) + '</span></td>' +
         '<td><div class="row">' + btnToggle + '<button class="btn sm danger" data-deluser="' + esc(u.ID_User) + '" type="button">Hapus</button></div></td></tr>';
     }).join('');
+  }
+
+  function renderFeedbackAdmin() {
+    var tb = $('fbAdminTableBody');
+    if (!tb) return;
+    var fb = STATE.feedback || { total: 0, rataRating: 0, sangatBerminat: 0, berminat: 0, rows: [] };
+    if ($('kpiFbTotal')) $('kpiFbTotal').textContent = fb.total || 0;
+    if ($('kpiFbAvg')) $('kpiFbAvg').textContent = fb.total ? (fb.rataRating + ' / 5 ★') : '-';
+    if ($('kpiFbMinat')) $('kpiFbMinat').textContent = (fb.sangatBerminat || 0) + (fb.berminat || 0);
+    var rows = fb.rows || [];
+    tb.innerHTML = rows.length ? rows.map(function (r) {
+      var tgl = String(r.Waktu || '').slice(0, 16).replace('T', ' ');
+      var mc = r.Tingkat_Minat === 'Sangat Berminat' ? 'b-ok' : (r.Tingkat_Minat === 'Berminat' ? 'b-blue' : 'b-amber');
+      return '<tr><td class="mono" style="white-space:nowrap">' + esc(tgl) + '</td>' +
+        '<td><b>' + esc(r.Nama || 'Anonim') + '</b><div style="font-size:11px;color:var(--ink-2)">' + esc(r.Status_Pengguna || '-') + '</div></td>' +
+        '<td class="mono"><b>' + esc(r.Rating) + '/5 ★</b></td>' +
+        '<td><span class="badge ' + mc + '">' + esc(r.Tingkat_Minat || '-') + '</span></td>' +
+        '<td style="font-size:11.5px">' + esc(r.Fitur_Favorit || '-') + '</td>' +
+        '<td style="font-size:12px">' + esc(r.Kritik_Saran || '') + '</td>' +
+        '<td class="mono" style="font-size:11px">' + esc(r.Kontak_Opsional || '-') + '</td></tr>';
+    }).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:16px">Belum ada kritik &amp; saran dari Mode Demo. Bagikan tautan <code class="mono">?demo=1</code> ke calon pengguna!</td></tr>';
   }
 
   function renderRahasia() {
@@ -532,9 +609,11 @@
     API.setSession('', '');
     API.setDemoMode(false);
     STATE.me = null;
+    STATE.demoRole = 'MEMBER';
     STATE.aiWidget = null;
     if ($('aiSetupContainer')) $('aiSetupContainer').innerHTML = '';
     $$('.admin-only').forEach(function (el) { el.hidden = true; });
+    $$('.demo-only').forEach(function (el) { el.hidden = true; });
     if ($('topRolePill')) $('topRolePill').hidden = true;
     $('appShell').hidden = true;
     $('loginScreen').hidden = false;
@@ -556,12 +635,34 @@
     });
   };
 
-  $('btnDemoMode').onclick = async function () {
+  async function startDemoMode() {
+    STATE.demoRole = 'MEMBER';
+    STATE.aiWidget = null;
+    if ($('aiSetupContainer')) $('aiSetupContainer').innerHTML = '';
     API.setDemoMode(true);
     API.setSession('demo-token', 'demo@tim-riset.id');
     var r = await API.call('bootstrap', {});
-    toast('Mode Demo Lokal aktif — seluruh fitur UI siap dicoba.', 'ok');
+    toast('Mode Demo (Peserta) aktif — coba semua fitur lalu kirim masukan di tab Kritik & Saran!', 'ok');
     enterApp(r.data);
+  }
+  A.startDemoMode = startDemoMode;
+  $('btnDemoMode').onclick = startDemoMode;
+
+  $('btnDemoRoleToggle').onclick = async function () {
+    if (!API.isDemoMode()) return;
+    STATE.demoRole = STATE.demoRole === 'ADMIN' ? 'MEMBER' : 'ADMIN';
+    STATE.aiWidget = null;
+    if ($('aiSetupContainer')) $('aiSetupContainer').innerHTML = '';
+    var r = await API.call('bootstrap', {});
+    if (r && r.success) {
+      A.hydrate(r.data);
+      if (STATE.demoRole === 'ADMIN') {
+        toast('Mode Intip Admin aktif — tambah anggota di Mode Demo tetap khusus Peserta.', 'ok');
+      } else {
+        toast('Kembali ke tampilan Peserta (tampilan standar pengguna).', 'ok');
+      }
+      if ($('page-ai').classList.contains('active') && STATE.aiWidget) STATE.aiWidget.muat(STATE.ai);
+    }
   };
 
   $('btnLogout').onclick = async function () {
@@ -1125,7 +1226,9 @@
   $('btnAddUser').onclick = async function () {
     var email = prompt('Email Gmail anggota tim:'); if (!email) return;
     var nama = prompt('Nama lengkap:') || email.split('@')[0];
-    var peran = confirm('Jadikan Admin? (OK = Admin, Cancel = Peserta)') ? 'ADMIN' : 'MEMBER';
+    var peran = API.isDemoMode()
+      ? 'MEMBER'
+      : (confirm('Jadikan Admin? (OK = Admin, Cancel = Peserta)') ? 'ADMIN' : 'MEMBER');
     var r = await A.writeSync('user.simpan', { email: email, nama: nama, peran: peran, status: 'Aktif' });
     toast(r.message, r.success ? 'ok' : 'bad');
   };
@@ -1135,6 +1238,10 @@
       var u = STATE.users.find(function (x) { return x.ID_User === tg.dataset.toggleuser; });
       if (!u) return;
       var nextRole = tg.dataset.nextrole;
+      if (API.isDemoMode() && nextRole === 'ADMIN') {
+        toast('Di Mode Demo, anggota peserta tidak dapat diubah menjadi Admin.', 'warn');
+        return;
+      }
       var nextLabel = nextRole === 'ADMIN' ? 'Admin' : 'Peserta';
       if (!confirm('Ubah peran ' + u.Email + ' menjadi ' + nextLabel + '? Sesi aktif akun ini akan otomatis disegarkan.')) return;
       var rUp = await A.writeSync('user.simpan', { email: u.Email, nama: u.Nama, peran: nextRole, status: u.Status || 'Aktif', institusi: u.Institusi || '' });
@@ -1252,6 +1359,70 @@
     });
   };
 
+  /* ==================== KRITIK & SARAN (KHUSUS MODE DEMO) ==================== */
+  var STAR_LABELS = ['', '1/5 — Perlu banyak perbaikan', '2/5 — Cukup, masih kurang', '3/5 — Lumayan membantu', '4/5 — Bagus & bermanfaat', '5/5 — Sangat puas & siap pakai!'];
+  function setFbStars(n) {
+    STATE.fbRating = n;
+    $$('#fbStarRow .star-btn').forEach(function (b) { b.classList.toggle('on', Number(b.dataset.star) <= n); });
+    if ($('fbStarHint')) $('fbStarHint').textContent = STAR_LABELS[n] || 'Klik salah satu bintang';
+  }
+  if ($('fbStarRow')) {
+    $('fbStarRow').onclick = function (e) {
+      var btn = e.target.closest('[data-star]');
+      if (btn) setFbStars(Number(btn.dataset.star));
+    };
+  }
+  if ($('formFeedback')) {
+    $('formFeedback').onsubmit = function (e) {
+      e.preventDefault();
+      if (!STATE.fbRating) { toast('Pilih penilaian bintang 1 sampai 5 terlebih dahulu.', 'warn'); return; }
+      var minatEl = document.querySelector('input[name="fbMinat"]:checked');
+      if (!minatEl) { toast('Pilih tingkat minat Anda terlebih dahulu.', 'warn'); return; }
+      var kritik = $('fbKritik').value.trim();
+      if (kritik.length < 5) { toast('Tuliskan kritik atau saran minimal 5 karakter.', 'warn'); $('fbKritik').focus(); return; }
+      var fitur = $$('input[name="fbFitur"]:checked').map(function (c) { return c.value; });
+      A.runBusy($('btnSubmitFb'), async function () {
+        var payload = {
+          rating: STATE.fbRating,
+          minat: minatEl.value,
+          status: $('fbStatus').value,
+          nama: $('fbNama').value.trim(),
+          fitur: fitur,
+          kritik: kritik,
+          kontak: $('fbKontak').value.trim(),
+          website: $('fbHp') ? $('fbHp').value : '',
+          sumber: 'Demo'
+        };
+        var r = await API.call('feedback.kirim', payload, { live: API.isConfigured() });
+        if (!r || !r.success) { toast((r && r.message) || 'Gagal mengirim masukan. Coba lagi.', 'bad'); return; }
+        $('fbFormCard').hidden = true;
+        $('fbThanksBox').hidden = false;
+        $('fbThanksMsg').textContent = r.message || 'Terima kasih! Kritik & saran Anda sudah tersimpan.';
+        toast(r.message || 'Masukan terkirim!', 'ok');
+      });
+    };
+  }
+  if ($('btnFbBackWs')) $('btnFbBackWs').onclick = function () { A.navigate('workspace'); };
+  if ($('btnFbAgain')) {
+    $('btnFbAgain').onclick = function () {
+      $('formFeedback').reset();
+      setFbStars(0);
+      $('fbThanksBox').hidden = true;
+      $('fbFormCard').hidden = false;
+    };
+  }
+  if ($('btnRefreshFb')) {
+    $('btnRefreshFb').onclick = function () {
+      A.runBusy(this, async function () {
+        var r = await API.call('feedback.list', {}, { fresh: true });
+        if (!r || !r.success) { toast((r && r.message) || 'Gagal memuat rekap.', 'bad'); return; }
+        STATE.feedback = r.data || STATE.feedback;
+        A.hydrate({ me: STATE.me, config: STATE.config, ai: STATE.ai, pustaka: STATE.pustaka, templates: STATE.templates, lab: STATE.lab, gap: STATE.gap, bimbingan: STATE.bimbingan, users: STATE.users, rahasia: STATE.rahasia, feedback: STATE.feedback });
+        toast('Rekap kritik & saran diperbarui.', 'ok');
+      });
+    };
+  }
+
   /* ==================== PREFETCH NIAT (§4.4) & POLLING ADAPTIF (§4.6) ==================== */
   var _lastIntent = {};
   ['mouseover', 'touchstart', 'focusin'].forEach(function (ev) {
@@ -1313,8 +1484,17 @@
     A.initTheme();
     syncOnline();
     captureOpenRouterCallback();
+    var wantsDemo = false;
+    try {
+      var spInit = new URLSearchParams(location.search);
+      if (spInit.get('demo') === '1') {
+        wantsDemo = true;
+        history.replaceState(null, '', location.pathname + (location.hash || '#/workspace'));
+      }
+    } catch (e) { }
     if (!API.isConfigured()) {
       $('configWarning').hidden = false;
+      if (wantsDemo) A.startDemoMode();
       return;
     }
     var sess = API.loadSession();
@@ -1338,6 +1518,11 @@
       var r = await API.call('bootstrap', {}, {});
       if (r && r.success) { API.Store.set('bootstrap', r.data); A.enterApp(r.data); return; }
       A.showLogin();
+    }
+    if (wantsDemo) {
+      API.hangatkan('app');
+      A.startDemoMode();
+      return;
     }
     // Hangatkan GAS saat layar login tampil selagi user mengetik sandi (§4.7)
     API.hangatkan('app');

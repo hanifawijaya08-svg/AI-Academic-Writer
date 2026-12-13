@@ -317,6 +317,27 @@ a:hover { text-decoration: underline; }
 .role-pill.is-peserta { background: rgba(255, 255, 255, 0.12); color: #E2E8F0; border: 1px solid rgba(255, 255, 255, 0.22); }
 @media (max-width: 520px) { .role-pill { display: none; } }
 
+/* MODE DEMO: TAB KRITIK & SARAN + RATING BINTANG + PILIHAN MINAT */
+.nav-btn.demo-only { border: 1px solid rgba(52, 211, 153, 0.55); background: rgba(16, 185, 129, 0.16); color: #D1FAE5; }
+.nav-btn.demo-only.active { background: #10B981; border-color: #10B981; color: #FFFFFF; }
+.star-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.star-btn {
+  min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: var(--r);
+  border: 1.5px solid var(--line-strong); background: var(--surface); color: var(--muted);
+  font-size: 18px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+.star-btn:hover { border-color: #F59E0B; color: #D97706; }
+.star-btn.on { background: var(--amber-soft); border-color: #F59E0B; color: #D97706; }
+.choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.choice-pill {
+  display: flex; align-items: center; gap: 8px; padding: 9px 12px; min-height: 44px;
+  border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--bg);
+  font-size: 12.5px; font-weight: 500; cursor: pointer;
+}
+.choice-pill:has(input:checked) { background: var(--primary-soft); border-color: var(--primary); color: var(--navy); font-weight: 600; }
+@media (max-width: 640px) { .choice-grid { grid-template-columns: minmax(0, 1fr); } }
+
 /* MOBILE TOUCH TARGETS >= 44px (ui-ux-pro-max CRITICAL) */
 @media (max-width: 740px) {
   .btn, .nav-btn, .sb-tab, .icon-btn, .input, .select { min-height: 44px; }

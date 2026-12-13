@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=2.5.2-turbo2">
+  <link rel="stylesheet" href="css/style.css?v=2.6.0-turbo2">
 </head>
 <body>
 
@@ -27,7 +27,7 @@
         <li><span>✓</span><span><b>100% Hitung Deterministik:</b> Regresi, R², LOD/LOQ, Mean ± SD &amp; ANOVA eksak.</span></li>
         <li><span>✓</span><span><b>Multi-AI Hybrid:</b> Gemini, Groq, OpenRouter &amp; Mistral dengan failover 429 otomatis.</span></li>
       </ul>
-      <div style="font-size:11.5px;color:#94A3B8">Versi 2.5.0-turbo2 · 14 Agen · OpenRouter OAuth · GAS Turbo2</div>
+      <div style="font-size:11.5px;color:#94A3B8">Versi 2.6.0-turbo2 · 14 Agen · OpenRouter OAuth · Admin/Peserta · GAS Turbo2</div>
     </div>
 
     <div class="login-form">
@@ -56,7 +56,7 @@
       <div id="configWarning" class="card" style="background:var(--amber-soft);border-color:var(--amber-line);font-size:12px;color:var(--amber-ink)" hidden>
         <b>Backend GAS belum dihubungkan di <code>js/config.js</code>.</b> Anda tetap dapat mencoba seluruh antarmuka dalam <b>Mode Demo Lokal</b> sekarang.
       </div>
-      <button class="btn full" type="button" id="btnDemoMode">Coba Mode Demo Lokal (Tanpa Backend)</button>
+      <button class="btn full" type="button" id="btnDemoMode">Coba Mode Demo (Uji Coba Tanpa Login)</button>
     </div>
   </div>
 </div>
@@ -80,6 +80,7 @@
       <button class="nav-btn" data-route="ai">Multi-AI</button>
       <button class="nav-btn admin-only" data-route="migrasi" hidden>Migrasi DB</button>
       <button class="nav-btn admin-only" data-route="admin" hidden>Admin</button>
+      <button class="nav-btn demo-only" data-route="feedback" hidden>Kritik &amp; Saran</button>
     </nav>
 
     <div class="top-right">
@@ -92,6 +93,7 @@
       <button class="icon-btn" id="btnTheme" type="button" title="Ubah Tema Terang/Gelap" aria-label="Ubah Tema">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
+      <button class="btn sm demo-only" id="btnDemoRoleToggle" type="button" hidden style="background:rgba(245,158,11,0.18);border-color:rgba(245,158,11,0.55);color:#FDE68A" title="Intip tampilan khusus Admin di Mode Demo">Lihat Mode Admin</button>
       <span class="role-pill" id="topRolePill" hidden></span>
       <button class="btn sm" id="btnLogout" type="button" style="background:rgba(255,255,255,0.1);border-color:rgba(255,255,255,0.2);color:#fff">Keluar</button>
     </div>
@@ -528,6 +530,123 @@
           </div>
         </div>
       </div>
+
+      <div class="card" style="display:grid;gap:10px">
+        <div class="card-head">
+          <div>
+            <span class="card-title">Rekap Kritik &amp; Saran Penguji (Survei Minat Mode Demo)</span>
+            <p style="font-size:12px;color:var(--ink-2)">Masukan nyata dari calon pengguna yang mencoba Mode Demo (tersimpan di sheet <code class="mono">Umpan_Balik</code>).</p>
+          </div>
+          <button class="btn sm" id="btnRefreshFb" type="button">Segarkan Rekap</button>
+        </div>
+        <div class="grid-3">
+          <div class="kpi"><span class="k-lbl">Total Masukan</span><div class="k-val" id="kpiFbTotal">0</div></div>
+          <div class="kpi hl"><span class="k-lbl">Rata-rata Rating</span><div class="k-val" id="kpiFbAvg">-</div></div>
+          <div class="kpi"><span class="k-lbl">Berminat / Sangat Berminat</span><div class="k-val" id="kpiFbMinat">0</div></div>
+        </div>
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead><tr><th>Waktu</th><th>Pengguna</th><th>Rating</th><th>Minat</th><th>Fitur Favorit</th><th>Kritik &amp; Saran</th><th>Kontak</th></tr></thead>
+            <tbody id="fbAdminTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9. KRITIK & SARAN (KHUSUS MODE DEMO — TEST MINAT PENGGUNA) -->
+    <section class="page demo-only" id="page-feedback" hidden>
+      <div style="max-width:760px;margin:0 auto;display:grid;gap:14px">
+        <div class="card" style="background:var(--primary-soft);border-color:var(--primary-line)">
+          <div class="row" style="justify-content:space-between;align-items:flex-start">
+            <div>
+              <h2 style="font-size:18px;color:var(--navy)">Kritik, Saran &amp; Survei Minat Pengguna</h2>
+              <p style="font-size:13px;color:var(--ink-2);margin-top:4px">Terima kasih sudah mencoba <b>AI-Academic-Writer</b> di Mode Demo! Masukan singkat Anda (&lt; 1 menit) membantu kami menyempurnakan fitur sebelum dibuka penuh.</p>
+            </div>
+            <span class="badge b-ok">Khusus Mode Demo</span>
+          </div>
+        </div>
+
+        <div class="card" id="fbFormCard">
+          <form id="formFeedback" style="display:grid;gap:14px">
+            <input type="text" id="fbHp" name="website" tabindex="-1" autocomplete="off" hidden aria-hidden="true">
+
+            <div class="field">
+              <label>1. Penilaian Anda secara keseluruhan (wajib pilih bintang) *</label>
+              <div class="star-row" id="fbStarRow" role="radiogroup" aria-label="Penilaian bintang 1 sampai 5">
+                <button class="star-btn" type="button" data-star="1" aria-label="1 bintang">★ <span style="font-size:12px">1</span></button>
+                <button class="star-btn" type="button" data-star="2" aria-label="2 bintang">★ <span style="font-size:12px">2</span></button>
+                <button class="star-btn" type="button" data-star="3" aria-label="3 bintang">★ <span style="font-size:12px">3</span></button>
+                <button class="star-btn" type="button" data-star="4" aria-label="4 bintang">★ <span style="font-size:12px">4</span></button>
+                <button class="star-btn" type="button" data-star="5" aria-label="5 bintang">★ <span style="font-size:12px">5</span></button>
+                <span id="fbStarHint" style="font-size:12px;color:var(--ink-2)">Klik salah satu bintang</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>2. Seberapa berminat Anda menggunakan aplikasi ini untuk skripsi / tesis / jurnal? *</label>
+              <div class="choice-grid">
+                <label class="choice-pill"><input type="radio" name="fbMinat" value="Sangat Berminat" required> Sangat Berminat</label>
+                <label class="choice-pill"><input type="radio" name="fbMinat" value="Berminat"> Berminat</label>
+                <label class="choice-pill"><input type="radio" name="fbMinat" value="Masih Ragu"> Masih Ragu</label>
+                <label class="choice-pill"><input type="radio" name="fbMinat" value="Tidak Berminat"> Tidak Berminat</label>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="fbStatus">3. Status / Peran Anda saat ini</label>
+                <select class="select" id="fbStatus">
+                  <option value="Mahasiswa S1">Mahasiswa S1 (Skripsi)</option>
+                  <option value="Mahasiswa S2/S3">Mahasiswa S2 / S3 (Tesis / Disertasi)</option>
+                  <option value="Dosen / Pembimbing">Dosen / Pembimbing</option>
+                  <option value="Peneliti">Peneliti / Praktisi Lab</option>
+                  <option value="Umum">Lainnya / Umum</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="fbNama">Nama (opsional, boleh dikosongkan)</label>
+                <input class="input" id="fbNama" maxlength="80" placeholder="mis. Budi / Anonim">
+              </div>
+            </div>
+
+            <div class="field">
+              <label>4. Fitur mana yang menurut Anda paling berguna? (boleh pilih lebih dari satu)</label>
+              <div class="choice-grid">
+                <label class="choice-pill"><input type="checkbox" name="fbFitur" value="Workspace & Google Docs"> Workspace &amp; Google Docs</label>
+                <label class="choice-pill"><input type="checkbox" name="fbFitur" value="Humanizer (/humanizer)"> Humanizer (/humanizer)</label>
+                <label class="choice-pill"><input type="checkbox" name="fbFitur" value="Pustaka Anti-Halusinasi"> Pustaka Anti-Halusinasi (DOI)</label>
+                <label class="choice-pill"><input type="checkbox" name="fbFitur" value="Data Lab Hitung Eksak"> Data Lab (Hitung Eksak &amp; Grafik)</label>
+                <label class="choice-pill"><input type="checkbox" name="fbFitur" value="Audit SINTA & Simulasi Sidang"> Audit SINTA 1–6 &amp; Simulasi Sidang</label>
+                <label class="choice-pill"><input type="checkbox" name="fbFitur" value="Multi-AI Login Gmail"> Multi-AI (Login Gmail 1-Klik)</label>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="fbKritik">5. Kritik, saran perbaikan, atau fitur yang Anda harapkan *</label>
+              <textarea class="textarea" id="fbKritik" rows="4" required minlength="5" maxlength="1000" placeholder="Ceritakan bagian mana yang mudah/membingungkan, atau fitur apa yang paling Anda butuhkan..."></textarea>
+            </div>
+
+            <div class="field">
+              <label for="fbKontak">6. Email Gmail / No. WhatsApp (opsional — jika berminat diundang mencoba versi penuh)</label>
+              <input class="input" id="fbKontak" maxlength="100" placeholder="mis. nama@gmail.com atau 0812xxxx">
+            </div>
+
+            <div class="row" style="justify-content:flex-end">
+              <button class="btn primary" id="btnSubmitFb" type="submit">Kirim Kritik &amp; Saran</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card" id="fbThanksBox" hidden style="background:var(--ok-soft);border-color:var(--ok-line);display:grid;gap:8px;text-align:center;padding:24px">
+          <div style="font-size:28px">✓</div>
+          <h3 style="color:var(--ok)">Terima Kasih atas Masukan Anda!</h3>
+          <p id="fbThanksMsg" style="font-size:13px;color:var(--ink-2)">Kritik &amp; saran Anda telah tercatat oleh tim pengembang.</p>
+          <div class="row" style="justify-content:center;margin-top:6px">
+            <button class="btn" id="btnFbBackWs" type="button">Lanjut Coba Workspace</button>
+            <button class="btn primary" id="btnFbAgain" type="button">Kirim Masukan Lain</button>
+          </div>
+        </div>
+      </div>
     </section>
 
   </main>
@@ -535,10 +654,10 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script defer src="js/config.js?v=2.5.2-turbo2"></script>
-<script defer src="js/api.js?v=2.5.2-turbo2"></script>
-<script defer src="js/math-lab.js?v=2.5.2-turbo2"></script>
-<script defer src="js/ai-setup.js?v=2.5.2-turbo2"></script>
-<script defer src="js/app.js?v=2.5.2-turbo2"></script>
+<script defer src="js/config.js?v=2.6.0-turbo2"></script>
+<script defer src="js/api.js?v=2.6.0-turbo2"></script>
+<script defer src="js/math-lab.js?v=2.6.0-turbo2"></script>
+<script defer src="js/ai-setup.js?v=2.6.0-turbo2"></script>
+<script defer src="js/app.js?v=2.6.0-turbo2"></script>
 </body>
 </html>

@@ -24,7 +24,7 @@
 
   var BACA = {};
   ('ping auth.config auth.me bootstrap skill.list ai.list ai.katalog ' +
-   'ref.list tpl.list lab.list gap.list bim.list user.list rahasia.list log.list')
+   'ref.list tpl.list lab.list gap.list bim.list user.list rahasia.list log.list feedback.list')
     .split(/\s+/).forEach(function (a) { if (a) BACA[a] = 1; });
 
   var Perf = {
@@ -286,7 +286,7 @@
 
   function call(action, data, opts) {
     opts = opts || {};
-    if (_demoMode && typeof global.DemoApi === 'function') {
+    if (_demoMode && !opts.live && typeof global.DemoApi === 'function') {
       return Promise.resolve(global.DemoApi(action, data || {}, opts));
     }
     if (!isConfigured()) {
