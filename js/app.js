@@ -499,7 +499,7 @@
     var locked = API.isDemoMode();
     if (locked) {
       if ($('admClientId')) $('admClientId').value = '••••••••••.apps.googleusercontent.com (Terkunci di Demo)';
-      if ($('admAppUrl')) $('admAppUrl').value = 'https://hanifawijaya08-svg.github.io/AI-Academic-Writer/';
+      if ($('admAppUrl')) $('admAppUrl').value = 'https://assitenpenulisanilmiah.vercel.app/';
       if ($('admEmails')) $('admEmails').value = 'ketua.tim@gmail.com (Terkunci di Demo)';
     } else {
       if (STATE.rahasia.GOOGLE_CLIENT_ID) $('admClientId').value = STATE.rahasia.GOOGLE_CLIENT_ID.nilai || '';

@@ -280,7 +280,7 @@
         return;
       }
       if (!global.crypto || !global.crypto.subtle) {
-        o.toast('OAuth PKCE OpenRouter memerlukan koneksi HTTPS (buka via GitHub Pages).', 'bad');
+        o.toast('OAuth PKCE OpenRouter memerlukan koneksi HTTPS (buka via https://assitenpenulisanilmiah.vercel.app/).', 'bad');
         return;
       }
       if (btn) btn.disabled = true;
