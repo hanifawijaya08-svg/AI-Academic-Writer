@@ -111,7 +111,7 @@
     var demoAi = STATE.ai.length ? STATE.ai : [
       { id: 'AI-001', penyedia: 'Google Gemini', model: 'gemini-flash-latest', urutan: 1, aktif: true, jenis: 'gemini', preset: 'gemini', punyaKunci: true, sumberKunci: 'Tim', kunci: 'AIza••••••8xQ', hariIni: 12, berhasil: 12, gagal: 0, rataMs: 780, kunciUrl: 'https://aistudio.google.com/apikey' },
       { id: 'AI-002', penyedia: 'Groq', model: 'llama-3.3-70b-versatile', urutan: 2, aktif: true, jenis: 'openai', preset: 'groq', punyaKunci: true, sumberKunci: 'Pribadi', kunci: 'gsk_••••••4kM', hariIni: 4, berhasil: 4, gagal: 0, rataMs: 490, kunciUrl: 'https://console.groq.com/keys' },
-      { id: 'AI-003', penyedia: 'OpenRouter', model: 'openrouter/free', urutan: 3, aktif: true, jenis: 'openai', preset: 'openrouter', punyaKunci: false, sumberKunci: '', kunci: '', hariIni: 0, berhasil: 0, gagal: 0, rataMs: 0, kunciUrl: 'https://openrouter.ai/settings/keys' },
+      { id: 'AI-003', penyedia: 'OpenRouter', model: 'openrouter/free', modelTim: 'openrouter/free', urutan: 3, aktif: true, jenis: 'openai', preset: 'openrouter', punyaKunci: false, punyaKunciPribadi: false, sumberKunci: '', kunci: '', oauthUrl: 'https://openrouter.ai/auth', oauthVia: '', oauthInfo: {}, hariIni: 0, berhasil: 0, gagal: 0, rataMs: 0, kunciUrl: 'https://openrouter.ai/settings/keys' },
       { id: 'AI-004', penyedia: 'Mistral', model: 'mistral-small-latest', urutan: 4, aktif: false, jenis: 'openai', preset: 'mistral', punyaKunci: false, sumberKunci: '', kunci: '', hariIni: 0, berhasil: 0, gagal: 0, rataMs: 0, kunciUrl: 'https://console.mistral.ai/api-keys' }
     ];
     if (action === 'bootstrap') {
@@ -125,7 +125,29 @@
       } };
     }
     if (action === 'ai.list') return { success: true, ms: 5, data: demoAi };
-    if (action === 'ai.katalog') return { success: true, ms: 3, data: { kebutuhan: 'teks', urutan: ['gemini', 'groq', 'openrouter', 'mistral'], preset: { gemini: { penyedia: 'Google Gemini', model: [{ id: 'gemini-flash-latest', ket: 'Flash terbaru', gambar: true }] }, groq: { penyedia: 'Groq', model: [{ id: 'llama-3.3-70b-versatile', ket: 'Llama 3.3 70B', gambar: false }] }, openrouter: { penyedia: 'OpenRouter', model: [{ id: 'openrouter/free', ket: 'Gratis', gambar: true, gratis: true }] }, mistral: { penyedia: 'Mistral', model: [{ id: 'mistral-small-latest', ket: 'Small terbaru', gambar: true }] } } } };
+    if (action === 'ai.katalog') return { success: true, ms: 3, data: { kebutuhan: 'teks', urutan: ['gemini', 'groq', 'openrouter', 'mistral'], preset: { gemini: { penyedia: 'Google Gemini', model: [{ id: 'gemini-flash-latest', ket: 'Flash terbaru', gambar: true }] }, groq: { penyedia: 'Groq', model: [{ id: 'llama-3.3-70b-versatile', ket: 'Llama 3.3 70B', gambar: false }] }, openrouter: { penyedia: 'OpenRouter', oauthUrl: 'https://openrouter.ai/auth', model: [{ id: 'openrouter/free', ket: 'Router gratis ($0)', gambar: true, gratis: true }, { id: 'google/gemini-2.5-pro', ket: 'Gemini 2.5 Pro', gambar: true, gratis: false }, { id: 'anthropic/claude-sonnet-4', ket: 'Claude Sonnet 4', gambar: true, gratis: false }, { id: 'openai/gpt-4.1', ket: 'GPT-4.1', gambar: true, gratis: false }] }, mistral: { penyedia: 'Mistral', model: [{ id: 'mistral-small-latest', ket: 'Small terbaru', gambar: true }] } } } };
+    if (action === 'ai.openrouterExchange') {
+      var orItem = demoAi.find(function (x) { return x.preset === 'openrouter'; });
+      if (orItem) { orItem.punyaKunci = true; orItem.punyaKunciPribadi = true; orItem.sumberKunci = 'Pribadi'; orItem.kunci = 'sk-or-••••••9xZ'; orItem.kunciPribadi = 'sk-or-••••••9xZ'; orItem.oauthVia = 'oauth'; orItem.oauthInfo = { via: 'oauth', isFreeTier: false, limitRemaining: 5.0, usage: 0.12 }; }
+      STATE.ai = demoAi;
+      return wrapSesudah({ success: true, ms: 180, data: { id: orItem && orItem.id, ada: true, samar: 'sk-or-••••••9xZ', sumber: 'Pribadi', via: 'oauth' }, message: 'Mode Demo: OpenRouter terhubung via OAuth PKCE (simulasi).' });
+    }
+    if (action === 'ai.openrouterStatus') return { success: true, ms: 120, data: { info: { isFreeTier: false, limitRemaining: 4.88, usage: 0.12 } }, message: 'Mode Demo: Sisa batas $4.8800 · Terpakai $0.1200' };
+    if (action === 'ai.modelPribadi') {
+      var mItem = demoAi.find(function (x) { return x.id === d.id; });
+      if (mItem) { mItem.model = d.model; mItem.sumberModel = 'Pribadi'; }
+      STATE.ai = demoAi;
+      return wrapSesudah({ success: true, ms: 40, data: { id: d.id, model: d.model, sumberModel: 'Pribadi' }, message: 'Mode Demo: Model pribadi diubah ke ' + d.model + '.' });
+    }
+    if (action === 'ai.kunciPribadi') {
+      var kItem = demoAi.find(function (x) { return x.id === d.id; });
+      if (kItem) {
+        if (d.nilai === '__HAPUS__') { kItem.punyaKunciPribadi = false; kItem.punyaKunci = false; kItem.sumberKunci = ''; kItem.kunci = ''; kItem.kunciPribadi = ''; kItem.oauthVia = ''; kItem.oauthInfo = {}; kItem.sumberModel = 'Tim'; kItem.model = kItem.modelTim || kItem.model; }
+        else { kItem.punyaKunci = true; kItem.punyaKunciPribadi = true; kItem.sumberKunci = 'Pribadi'; kItem.kunci = 'key_••••••demo'; kItem.kunciPribadi = 'key_••••••demo'; kItem.oauthVia = 'manual'; }
+      }
+      STATE.ai = demoAi;
+      return wrapSesudah({ success: true, ms: 45, message: d.nilai === '__HAPUS__' ? 'Mode Demo: Kunci pribadi diputus.' : 'Mode Demo: Kunci pribadi disimpan.' });
+    }
     if (action === 'ai.uji') return { success: true, ms: 420, message: 'Mode Demo: koneksi simulasi berhasil (420 ms).' };
     if (action === 'coach.diagnosa') return { success: true, ms: 380, data: { diagnosa: { skor_kesehatan: 84, tahap_naskah: 'Revisi & Sitasi', ringkasan_2_kalimat: 'Struktur Bab 3 sudah rapi dengan notasi kimia tepat. Lengkapi merek instrumen UV-Vis dan sinkronkan Daftar Pustaka.', rekomendasi_aksi: [{ prioritas: 1, tingkat: 'Penting', masalah: 'Merek instrumen UV-Vis belum tertulis di Bab 3.', label_tombol: 'Audit Template', target_skill_id: 'TEMPLATE_ANALYZER' }, { prioritas: 2, tingkat: 'Penting', masalah: 'Periksa kesesuaian sitasi naskah terhadap 2 referensi Pustaka.', label_tombol: 'Audit Sitasi', target_skill_id: 'CITATION_AUDITOR' }] } } };
     if (action === 'skill.run') return { success: true, ms: 480, data: { skillId: d.skillId, penyedia: 'Demo AI', model: 'gemini-flash-latest', sumberKunci: 'Demo', teks: '### ' + (d.title || d.topic || 'Hasil Simulasi ' + d.skillId) + '\n\nEfisiensi degradasi metilen biru meningkat signifikan pada pH 5 mencapai **91,85 ± 0,74%** menggunakan katalis Fe_2O_3/SiO_2 dalam media H_2SO_4 0,1 M (Sari et al., 2024). Penjelasan muatan permukaan katalis perlu ditambahkan [BUTUH REFERENSI: PZC Fe2O3].\n\n> *Catatan Etika: Hasil simulasi Mode Demo — hubungkan backend GAS untuk pemrosesan AI nyata.*' } };
@@ -261,10 +283,14 @@
   }
 
   function renderTopAi() {
-    var active = STATE.ai.find(function (p) { return p.aktif && p.punyaKunci && !p.dingin; }) || STATE.ai.find(function (p) { return p.aktif && p.punyaKunci; });
+    var active = STATE.ai.find(function (p) { return p.aktif && p.punyaKunciPribadi && !p.dingin; })
+      || STATE.ai.find(function (p) { return p.aktif && p.punyaKunci && !p.dingin; })
+      || STATE.ai.find(function (p) { return p.aktif && p.punyaKunciPribadi; })
+      || STATE.ai.find(function (p) { return p.aktif && p.punyaKunci; });
     if (active) {
       $('topAiDot').className = 'dot';
-      $('topAiLabel').textContent = active.penyedia + ' · ' + active.model + ' (' + (active.sumberKunci || 'Aktif') + ')';
+      var lblSumber = active.oauthVia === 'oauth' ? 'OAuth' : (active.sumberKunci || 'Aktif');
+      $('topAiLabel').textContent = active.penyedia + ' · ' + active.model + ' (' + lblSumber + ')';
     } else {
       $('topAiDot').className = 'dot warn';
       $('topAiLabel').textContent = 'Set Kunci AI';
@@ -425,13 +451,30 @@
     return (ta.value || '').slice(ta.selectionStart, ta.selectionEnd).trim();
   }
 
+  async function completeOpenRouterOAuth(pend) {
+    A.navigate('ai');
+    toast('Menyelesaikan koneksi OpenRouter secara aman di server...', 'ok');
+    var r = await A.writeSync('ai.openrouterExchange', pend);
+    if (r && r.success) {
+      if (STATE.aiWidget) STATE.aiWidget.muat(STATE.ai);
+      toast(r.message || 'OpenRouter berhasil terhubung!', 'ok');
+    } else {
+      toast((r && r.message) || 'Gagal menyelesaikan OAuth OpenRouter.', 'bad');
+    }
+  }
+
   function enterApp(bootData) {
     $('loginScreen').hidden = true;
     $('appShell').hidden = false;
     A.hydrate(bootData);
     var route = (location.hash || '').replace(/^#\/?/, '') || 'workspace';
-    A.navigate(route);
+    A.navigate(A._pendingOrOAuth ? 'ai' : route);
     if (typeof A.runLabCalcLocal === 'function') A.runLabCalcLocal();
+    if (A._pendingOrOAuth) {
+      var pend = A._pendingOrOAuth;
+      A._pendingOrOAuth = null;
+      completeOpenRouterOAuth(pend);
+    }
   }
 
   function showLogin(msg) {
@@ -1171,9 +1214,38 @@
   window.addEventListener('online', syncOnline);
   window.addEventListener('offline', syncOnline);
 
+  function captureOpenRouterCallback() {
+    try {
+      var params = new URLSearchParams(location.search);
+      var orCode = params.get('code');
+      var orErr = params.get('error');
+      var rawPkce = sessionStorage.getItem('acw:or_pkce');
+      if (orErr) {
+        sessionStorage.removeItem('acw:or_pkce');
+        history.replaceState(null, '', location.pathname + '#/ai');
+        toast('Otorisasi OpenRouter dibatalkan (' + orErr + ').', 'warn');
+        return;
+      }
+      if (!orCode) return;
+      sessionStorage.removeItem('acw:or_pkce');
+      history.replaceState(null, '', location.pathname + '#/ai');
+      if (!rawPkce) {
+        toast('Sesi otorisasi OpenRouter sudah dipakai atau kedaluwarsa. Klik Hubungkan OpenRouter lagi.', 'warn');
+        return;
+      }
+      var pkce = JSON.parse(rawPkce);
+      if (!pkce || !pkce.verifier || (Date.now() - (pkce.ts || 0)) > 900000) {
+        toast('Sesi PKCE OpenRouter kedaluwarsa (>15 menit). Silakan klik Hubungkan OpenRouter lagi.', 'warn');
+        return;
+      }
+      A._pendingOrOAuth = { id: pkce.aiId || '', code: orCode, codeVerifier: pkce.verifier };
+    } catch (e) { }
+  }
+
   async function init() {
     A.initTheme();
     syncOnline();
+    captureOpenRouterCallback();
     if (!API.isConfigured()) {
       $('configWarning').hidden = false;
       return;
@@ -1182,15 +1254,18 @@
     if (sess && sess.token) {
       var cached = API.Store.get('bootstrap');
       if (cached && cached.d) {
-        // §4.3 gas-scale-turbo2: F5 tampil seketika 0 ms, revalidasi diam di latar
+        var adaOrCallback = !!A._pendingOrOAuth;
+        // §4.3 gas-scale-turbo2: F5 tampil seketika 0 ms, revalidasi diam di latar (lewati bila OAuth exchange sudah akan refresh bootstrap)
         A.enterApp(cached.d);
-        API.call('bootstrap', {}, { diam: true }).then(function (r) {
-          if (r && r.success) {
-            var changed = API.Store.set('bootstrap', r.data);
-            if (changed) A.hydrate(r.data);
-            A.updatePerfBadge();
-          }
-        });
+        if (!adaOrCallback) {
+          API.call('bootstrap', {}, { diam: true }).then(function (r) {
+            if (r && r.success) {
+              var changed = API.Store.set('bootstrap', r.data);
+              if (changed) A.hydrate(r.data);
+              A.updatePerfBadge();
+            }
+          });
+        }
         return;
       }
       var r = await API.call('bootstrap', {}, {});
@@ -1201,7 +1276,11 @@
     API.hangatkan('app');
     var cfg = await API.call('auth.config', {});
     if (cfg && cfg.success && cfg.data) {
-      if (cfg.data.institusi) $('loginSubtitle').textContent = cfg.data.institusi + ' — masuk dengan akun Google tim atau Admin Darurat.';
+      if (A._pendingOrOAuth) {
+        $('loginSubtitle').textContent = 'Masuk kembali ke akun Anda untuk menyelesaikan koneksi OpenRouter OAuth.';
+      } else if (cfg.data.institusi) {
+        $('loginSubtitle').textContent = cfg.data.institusi + ' — masuk dengan akun Google tim atau Admin Darurat.';
+      }
       if (cfg.data.googleClientId) A.setupGoogleLogin(cfg.data.googleClientId);
     }
   }
