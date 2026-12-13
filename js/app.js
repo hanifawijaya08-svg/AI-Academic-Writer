@@ -104,12 +104,36 @@
       return res;
     };
     var demoRefs = STATE.pustaka.length ? STATE.pustaka : [
-      { ID_Ref: 'REF-001', CiteKey: 'Sari2024', DOI: '10.1016/j.ijc.2024.108123', Judul: 'Sintesis Katalis Fe2O3/SiO2 untuk Degradasi Fotokatalitik Metilen Biru', Penulis: 'Sari, D., & Pratama, R.', Tahun: '2024', Jurnal_Penerbit: 'Indonesian Journal of Chemistry', Volume_Issue_Hal: 'Vol. 24(1) pp. 45-58', Status_Verifikasi: 'CrossRef', Tag: 'Kimia-Lab', Ringkasan: 'Optimum pada pH 5 dengan efisiensi 91,85%.' },
-      { ID_Ref: 'REF-002', CiteKey: 'Pratama2023', DOI: '10.1021/acs.iecr.2023.8841', Judul: 'Effect of Acidic Media on Methylene Blue Adsorption Kinetics', Penulis: 'Pratama, R., & Nugroho, A.', Tahun: '2023', Jurnal_Penerbit: 'Ind. Eng. Chem. Res.', Volume_Issue_Hal: 'Vol. 62(4) pp. 1120-1131', Status_Verifikasi: 'OpenAlex', Tag: 'Adsorpsi', Ringkasan: 'Menunjukkan penurunan adsorpsi pada pH < 4.' }
+      { ID_Ref: 'REF-001', CiteKey: 'Sari2024', DOI: '10.1016/j.ijc.2024.108123', Judul: 'Sintesis Katalis Fe2O3/SiO2 untuk Degradasi Fotokatalitik Metilen Biru', Penulis: 'Sari, D., & Pratama, R.', Tahun: '2024', Jurnal_Penerbit: 'Indonesian Journal of Chemistry', Volume_Issue_Hal: 'Vol. 24(1) pp. 45-58', Status_Verifikasi: 'CrossRef', Tag: 'Kimia-Lab, Katalis', Ringkasan: 'Optimum pada pH 5 dengan efisiensi degradasi 91,85 ± 0,74%.' },
+      { ID_Ref: 'REF-002', CiteKey: 'Pratama2023', DOI: '10.1021/acs.iecr.2023.8841', Judul: 'Effect of Acidic Media on Methylene Blue Adsorption Kinetics', Penulis: 'Pratama, R., & Nugroho, A.', Tahun: '2023', Jurnal_Penerbit: 'Ind. Eng. Chem. Res.', Volume_Issue_Hal: 'Vol. 62(4) pp. 1120-1131', Status_Verifikasi: 'OpenAlex', Tag: 'Adsorpsi, Kinetika', Ringkasan: 'Menunjukkan penurunan adsorpsi pada pH < 4 akibat tolakan elektrostatik.' },
+      { ID_Ref: 'REF-003', CiteKey: 'Rahmawati2025', DOI: '10.1016/j.jece.2025.112904', Judul: 'Five-Cycle Reusability of Hematite-Silica Nanocomposites in Real Textile Effluent', Penulis: 'Rahmawati, N., Hidayat, T., & Wijaya, H.', Tahun: '2025', Jurnal_Penerbit: 'Journal of Environmental Chemical Engineering', Volume_Issue_Hal: 'Vol. 13(2) pp. 112904', Status_Verifikasi: 'CrossRef', Tag: 'Reusability, Limbah', Ringkasan: 'Efisiensi bertahan >82% hingga siklus ke-5 setelah regenerasi termal.' },
+      { ID_Ref: 'REF-004', CiteKey: 'Kurniawan2024', DOI: '10.1016/j.apcatb.2024.123456', Judul: 'FTIR and XRD Structural Characterization of Calcined Fe2O3/SiO2 Photocatalysts', Penulis: 'Kurniawan, A., & Dewi, S. P.', Tahun: '2024', Jurnal_Penerbit: 'Applied Catalysis B: Environmental', Volume_Issue_Hal: 'Vol. 342 pp. 123456', Status_Verifikasi: 'OpenAlex', Tag: 'FTIR, XRD', Ringkasan: 'Puncak Fe-O di 540 cm^-1 dan Si-O-Si di 1080 cm^-1 menandakan keberhasilan impregnasi.' },
+      { ID_Ref: 'REF-005', CiteKey: 'Sugiyono2022', DOI: '', Judul: 'Metode Penelitian Kuantitatif, Kualitatif, dan R&D (Edisi Revisi)', Penulis: 'Sugiyono', Tahun: '2022', Jurnal_Penerbit: 'Penerbit Alfabeta Bandung', Volume_Issue_Hal: 'ISBN 978-602-289-533-6', Status_Verifikasi: 'Manual', Tag: 'Buku, Metodologi', Ringkasan: 'Referensi buku metodologi rancangan eksperimen dan analisis One-Way ANOVA.' }
     ];
     var demoTpls = STATE.templates.length ? STATE.templates : [
-      { ID_Template: 'TPL-001', Nama_Template: 'Pedoman Skripsi Sains / Kimia (Standar)', Rumpun_Ilmu: 'Sains/Kimia-Lab', Gaya_Sitasi: 'ACS', Font: 'Times New Roman', Ukuran_Font: '12', Spasi: '1.5', Margin_Cm: '4-3-4-3', Batas_Abstrak_Kata: '250', Aktif: 'Ya', Profil_Aturan_JSON: '{"nama_template":"Pedoman Skripsi Kimia","aturan_sitasi":{"gaya":"ACS","min_jumlah_referensi":20}}' }
+      { ID_Template: 'TPL-001', Nama_Template: 'Pedoman Skripsi Sains / Kimia (Standar)', Rumpun_Ilmu: 'Sains/Kimia-Lab', Gaya_Sitasi: 'ACS', Font: 'Times New Roman', Ukuran_Font: '12', Spasi: '1.5', Margin_Cm: '4-3-4-3', Batas_Abstrak_Kata: '250', Aktif: 'Ya', Profil_Aturan_JSON: '{"nama_template":"Pedoman Skripsi Kimia","aturan_sitasi":{"gaya":"ACS","min_jumlah_referensi":20,"persen_5_tahun":80}}' },
+      { ID_Template: 'TPL-002', Nama_Template: 'Standar Skripsi & Tesis Umum (APA 7th)', Rumpun_Ilmu: 'Umum', Gaya_Sitasi: 'APA 7th', Font: 'Times New Roman', Ukuran_Font: '12', Spasi: '1.5', Margin_Cm: '4-3-4-3', Batas_Abstrak_Kata: '250', Aktif: 'Tidak', Profil_Aturan_JSON: '{"nama_template":"Standar Umum APA 7th","aturan_sitasi":{"gaya":"APA 7th","min_jumlah_referensi":15}}' },
+      { ID_Template: 'TPL-003', Nama_Template: 'Author Guidelines Jurnal SINTA 2 (IEEE)', Rumpun_Ilmu: 'Teknik/IT', Gaya_Sitasi: 'IEEE', Font: 'Times New Roman', Ukuran_Font: '10', Spasi: '1.0', Margin_Cm: '2.5-2.5-2.5-2.5', Batas_Abstrak_Kata: '200', Aktif: 'Tidak', Profil_Aturan_JSON: '{"nama_template":"Jurnal SINTA 2 IEEE","aturan_sitasi":{"gaya":"IEEE","min_jumlah_referensi":25,"wajib_doi":true}}' }
     ];
+    var demoLabs = STATE.lab.length ? STATE.lab : [
+      { ID_Data: 'LAB-001', Judul_Eksperimen: 'Kurva Kalibrasi Metilen Biru (UV-Vis 664 nm)', Preset_Tipe: 'kalibrasi', Rumpun_Ilmu: 'Sains/Kimia-Lab', Variabel_Satuan_JSON: 'pH 5, suhu 25 °C, pelarut akuades, n = 3', Data_Mentah_JSON: '2.0, 0.086, 0.088, 0.085\n5.0, 0.210, 0.208, 0.213\n10.0, 0.418, 0.415, 0.421\n15.0, 0.624, 0.629, 0.621\n20.0, 0.822, 0.829, 0.826' },
+      { ID_Data: 'LAB-002', Judul_Eksperimen: 'Uji Variasi pH 3–9 Degradasi Metilen Biru (One-Way ANOVA)', Preset_Tipe: 'perlakuan', Rumpun_Ilmu: 'Sains/Kimia-Lab', Variabel_Satuan_JSON: 'Konsentrasi awal 20 mg/L, waktu 90 mnt, n = 3', Data_Mentah_JSON: 'pH 3, 63.4, 65.1, 64.1\npH 5, 91.2, 92.6, 91.8\npH 7, 77.3, 79.5, 78.4\npH 9, 54.0, 55.2, 54.6' },
+      { ID_Data: 'LAB-003', Judul_Eksperimen: 'Validasi Kurva Standar Fenol (HPLC 270 nm)', Preset_Tipe: 'kalibrasi', Rumpun_Ilmu: 'Kesehatan/Farmasi', Variabel_Satuan_JSON: 'Fase gerak Metanol:Air 60:40, laju alir 1 mL/mnt, n = 3', Data_Mentah_JSON: '5.0, 12450, 12580, 12410\n10.0, 24980, 25120, 24890\n25.0, 62400, 62150, 62610\n50.0, 124800, 125100, 124450' }
+    ];
+    var demoBims = STATE.bimbingan.length ? STATE.bimbingan : [
+      { ID_Catatan: 'BIM-001', Tanggal: '2026-12-02', Bab: 'Bab 1', Masukan_Pembimbing: 'Pertegas celah riset (research gap) pada stabilitas siklus ulang limbah riil.', Status: 'Selesai', Tindak_Lanjut: 'Ditambahkan rujukan Rahmawati2025 di paragraf akhir Bab 1.' },
+      { ID_Catatan: 'BIM-002', Tanggal: '2026-12-06', Bab: 'Bab 2', Masukan_Pembimbing: 'Tambahkan perbandingan mekanisme adsorpsi vs fotokatalisis pada pH asam.', Status: 'Selesai', Tindak_Lanjut: 'Disusun tabel komparasi berdasarkan Sari2024 dan Pratama2023.' },
+      { ID_Catatan: 'BIM-003', Tanggal: '2026-12-10', Bab: 'Bab 3', Masukan_Pembimbing: 'Lengkapi kemurnian reagen H2SO4, merek spektrofotometer UV-Vis, dan kontrol gelap.', Status: 'Proses', Tindak_Lanjut: 'Sedang dilengkapi di sub-bab 3.2 dan dicek lewat Audit Template.' },
+      { ID_Catatan: 'BIM-004', Tanggal: '2026-12-12', Bab: 'Bab 4', Masukan_Pembimbing: 'Sertakan uji lanjut Tukey HSD setelah One-Way ANOVA pH 3–9.', Status: 'Belum', Tindak_Lanjut: 'Akan disisipkan dari menu Data Lab (LAB-002).' }
+    ];
+    var demoFeedbackInit = (STATE.feedback && STATE.feedback.rows && STATE.feedback.rows.length) ? STATE.feedback : {
+      total: 3, rataRating: 4.7, sangatBerminat: 2, berminat: 1,
+      rows: [
+        { ID_Feedback: 'FB-DEMO-3', Waktu: '2026-12-13T09:15:00Z', Nama: 'Rina M.', Status_Pengguna: 'Mahasiswa S1', Rating: '5', Tingkat_Minat: 'Sangat Berminat', Fitur_Favorit: 'Data Lab Hitung Eksak, Humanizer (/humanizer)', Kritik_Saran: 'Sangat terbantu hitung kurva kalibrasi dan ANOVA langsung jadi grafik + tabel Bab 4!', Kontak_Opsional: 'rina.kimia@gmail.com' },
+        { ID_Feedback: 'FB-DEMO-2', Waktu: '2026-12-12T14:40:00Z', Nama: 'Dr. Hendra', Status_Pengguna: 'Dosen / Pembimbing', Rating: '5', Tingkat_Minat: 'Sangat Berminat', Fitur_Favorit: 'Pustaka Anti-Halusinasi, Audit SINTA & Simulasi Sidang', Kritik_Saran: 'Konsep wajib pustaka terverifikasi DOI bagus untuk mencegah mahasiswa pakai sitasi palsu.', Kontak_Opsional: '-' },
+        { ID_Feedback: 'FB-DEMO-1', Waktu: '2026-12-11T19:05:00Z', Nama: 'Fajar K.', Status_Pengguna: 'Mahasiswa S2/S3', Rating: '4', Tingkat_Minat: 'Berminat', Fitur_Favorit: 'Multi-AI Login Gmail, Workspace & Google Docs', Kritik_Saran: 'Alur 6 langkah di Mode Demo jelas; mohon tambahkan contoh template untuk rumpun Sosial.', Kontak_Opsional: '0812-xxxx-9910' }
+      ]
+    };
     var demoAi = STATE.ai.length ? STATE.ai : [
       { id: 'AI-001', penyedia: 'Google Gemini', model: 'gemini-flash-latest', modelTim: 'gemini-flash-latest', endpoint: 'https://generativelanguage.googleapis.com/v1beta', batas: 'Free Tier AI Studio (PDF & spektrum)', urutan: 1, aktif: true, jenis: 'gemini', preset: 'gemini', punyaKunci: true, sumberKunci: 'Tim', kunci: 'AIza••••••8xQ', hariIni: 12, berhasil: 12, gagal: 0, rataMs: 780, kunciUrl: 'https://aistudio.google.com/apikey' },
       { id: 'AI-002', penyedia: 'Groq', model: 'llama-3.3-70b-versatile', modelTim: 'llama-3.3-70b-versatile', endpoint: 'https://api.groq.com/openai/v1', batas: 'Cepat untuk parafrase & drafting', urutan: 2, aktif: true, jenis: 'openai', preset: 'groq', punyaKunci: true, sumberKunci: 'Pribadi', kunci: 'gsk_••••••4kM', hariIni: 4, berhasil: 4, gagal: 0, rataMs: 490, kunciUrl: 'https://console.groq.com/keys' },
@@ -117,23 +141,47 @@
       { id: 'AI-004', penyedia: 'Mistral', model: 'mistral-small-latest', modelTim: 'mistral-small-latest', endpoint: 'https://api.mistral.ai/v1', batas: 'Stabil untuk JSON & terjemahan', urutan: 4, aktif: false, jenis: 'openai', preset: 'mistral', punyaKunci: false, sumberKunci: '', kunci: '', hariIni: 0, berhasil: 0, gagal: 0, rataMs: 0, kunciUrl: 'https://console.mistral.ai/api-keys' }
     ];
     var demoUsers = STATE.users.length ? STATE.users : [
-      { ID_User: 'USR-001', Email: 'ketua.tim@gmail.com', Nama: 'Ketua Tim (Demo)', Peran: 'ADMIN', Status: 'Aktif' },
-      { ID_User: 'USR-002', Email: 'peserta.demo@gmail.com', Nama: 'Peserta Demo', Peran: 'MEMBER', Status: 'Aktif' }
+      { ID_User: 'USR-001', Email: 'ketua.tim@gmail.com', Nama: 'Dr. Hanifa Wijaya (Admin)', Peran: 'ADMIN', Status: 'Aktif' },
+      { ID_User: 'USR-002', Email: 'rina.kimia@gmail.com', Nama: 'Rina Mahasiswa S1', Peran: 'MEMBER', Status: 'Aktif' },
+      { ID_User: 'USR-003', Email: 'fajar.tesis@gmail.com', Nama: 'Fajar Mahasiswa S2', Peran: 'MEMBER', Status: 'Aktif' },
+      { ID_User: 'USR-004', Email: 'dewi.peneliti@gmail.com', Nama: 'Dewi Peneliti Lab', Peran: 'MEMBER', Status: 'Aktif' }
     ];
     if (action === 'bootstrap') {
       var roleDemo = STATE.demoRole === 'ADMIN' ? 'ADMIN' : 'MEMBER';
       var bootDemo = {
         me: { email: 'demo@tim-riset.id', nama: roleDemo === 'ADMIN' ? 'Penguji Demo (Intip Admin)' : 'Penguji Demo (Peserta)', role: roleDemo },
-        config: { app: 'AI Academic Workspace', versi: '2.6.0-turbo2', settings: { CATATAN_ETIKA: 'Mode Uji Coba Interaktif (' + (roleDemo === 'ADMIN' ? 'Intip Admin' : 'Peserta') + ') — semua tombol aman dicoba tanpa login (hasil AI simulasi). Beri masukan Anda di menu Kritik & Saran!' } },
-        ai: demoAi, pustaka: demoRefs, templates: demoTpls, lab: STATE.lab, gap: STATE.gap,
-        bimbingan: STATE.bimbingan.length ? STATE.bimbingan : [{ ID_Catatan: 'BIM-001', Tanggal: '2026-12-10', Bab: 'Bab 3', Masukan_Pembimbing: 'Lengkapi kemurnian reagen H2SO4 dan merek instrumen UV-Vis.', Status: 'Proses', Tindak_Lanjut: 'Sedang ditambahkan di sub-bab 3.2' }]
+        config: { app: 'AI Academic Workspace', versi: '2.6.5-turbo2', settings: { CATATAN_ETIKA: 'Mode Uji Coba Interaktif (' + (roleDemo === 'ADMIN' ? 'Intip Admin' : 'Peserta') + ') — setiap menu sudah berisi contoh data lengkap agar alur mudah dipahami. Beri masukan di tab Kritik & Saran!' } },
+        ai: demoAi, pustaka: demoRefs, templates: demoTpls, lab: demoLabs, gap: STATE.gap, bimbingan: demoBims
       };
       if (roleDemo === 'ADMIN') {
         bootDemo.users = demoUsers;
         bootDemo.rahasia = { GOOGLE_CLIENT_ID: { ada: false, nilai: '' }, APP_URL: { ada: false, nilai: '' }, ADMIN_EMAILS: { ada: true, nilai: 'ketua.tim@gmail.com' } };
-        bootDemo.feedback = STATE.feedback;
+        bootDemo.feedback = demoFeedbackInit;
       }
       return { success: true, ms: 12, data: bootDemo };
+    }
+    if (action === 'lab.simpan') {
+      var lbNew = { ID_Data: 'LAB-00' + (demoLabs.length + 1), Judul_Eksperimen: d.title || 'Eksperimen Baru', Preset_Tipe: d.preset || 'kalibrasi', Rumpun_Ilmu: d.discipline || 'Sains/Kimia-Lab', Variabel_Satuan_JSON: d.conditions || '', Data_Mentah_JSON: d.mentah || '' };
+      demoLabs.unshift(lbNew); STATE.lab = demoLabs;
+      return wrapSesudah({ success: true, ms: 30, data: lbNew, message: 'Data eksperimen disimpan (Demo).' });
+    }
+    if (action === 'lab.hapus') {
+      STATE.lab = demoLabs.filter(function (x) { return x.ID_Data !== d.id; });
+      return wrapSesudah({ success: true, ms: 25, message: 'Data eksperimen dihapus (Demo).' });
+    }
+    if (action === 'tpl.simpan') {
+      if (d.ID_Template && d.Aktif === 'Ya') {
+        demoTpls.forEach(function (t) { t.Aktif = t.ID_Template === d.ID_Template ? 'Ya' : 'Tidak'; });
+        STATE.templates = demoTpls;
+        return wrapSesudah({ success: true, ms: 25, message: 'Template aktif diperbarui (Demo).' });
+      }
+      var nt = Object.assign({ ID_Template: 'TPL-00' + (demoTpls.length + 1), Aktif: 'Ya' }, d);
+      demoTpls.forEach(function (t) { t.Aktif = 'Tidak'; });
+      demoTpls.unshift(nt); STATE.templates = demoTpls;
+      return wrapSesudah({ success: true, ms: 35, message: 'Template disimpan & diaktifkan (Demo).' });
+    }
+    if (action === 'tpl.ekstrak') {
+      return { success: true, ms: 220, data: { profil: { nama_template: 'Pedoman Skripsi Sains / Kimia (Hasil Ekstrak)', jenis_dokumen: 'Skripsi (S1)', rumpun_ilmu: 'Sains/Kimia-Lab', format_fisik: { font: 'Times New Roman', ukuran_pt: 12, spasi: 1.5, margin_cm: '4-3-4-3' }, batas_abstrak_kata: 250, aturan_sitasi: { gaya: 'ACS', min_jumlah_referensi: 20, persen_5_tahun: 80 } } }, message: 'Profil aturan pedoman berhasil diekstrak ke JSON (Demo).' };
     }
     if (action === 'user.simpan') {
       var emU = String(d.email || '').trim().toLowerCase();
@@ -313,6 +361,7 @@
     }
     $$('.page').forEach(function (p) { p.classList.toggle('active', p.id === 'page-' + target); });
     $$('.nav-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.route === target); });
+    $$('.demo-step').forEach(function (b) { b.classList.toggle('active', b.dataset.tour === target); });
     if (location.hash !== '#/' + target) history.replaceState(null, '', '#/' + target);
     if (target === 'ai' && STATE.aiWidget) STATE.aiWidget.muat(STATE.ai);
   }
@@ -436,9 +485,13 @@
 
   function renderLabSaved() {
     $('labSavedList').innerHTML = STATE.lab.length ? STATE.lab.map(function (l) {
+      var pLbl = l.Preset_Tipe === 'perlakuan' ? 'One-Way ANOVA' : 'Kurva Kalibrasi';
       return '<div class="card" style="padding:10px 12px;background:var(--bg);display:flex;justify-content:space-between;align-items:center;gap:8px">' +
-        '<div><b>' + esc(l.Judul_Eksperimen) + '</b><div style="font-size:11.5px;color:var(--ink-2)">' + esc(l.Preset_Tipe) + ' · ' + esc(l.Rumpun_Ilmu) + '</div></div>' +
-        '<button class="btn sm danger" data-dellab="' + esc(l.ID_Data) + '">Hapus</button></div>';
+        '<div><b>' + esc(l.Judul_Eksperimen) + '</b><div style="font-size:11.5px;color:var(--ink-2)">' + esc(pLbl) + ' · ' + esc(l.Rumpun_Ilmu) + '</div></div>' +
+        '<div class="row">' +
+          (l.Data_Mentah_JSON ? '<button class="btn sm primary" data-loadlab="' + esc(l.ID_Data) + '" type="button">Muat</button>' : '') +
+          '<button class="btn sm danger" data-dellab="' + esc(l.ID_Data) + '" type="button">Hapus</button>' +
+        '</div></div>';
     }).join('') : '<p style="color:var(--muted);font-size:12.5px">Belum ada data eksperimen tersimpan.</p>';
   }
 
@@ -643,6 +696,14 @@
     STATE.me = null;
     STATE.demoRole = 'MEMBER';
     STATE.aiWidget = null;
+    STATE.pustaka = []; STATE.templates = []; STATE.lab = []; STATE.bimbingan = []; STATE.users = [];
+    STATE.feedback = { total: 0, rataRating: 0, sangatBerminat: 0, berminat: 0, rows: [] };
+    ['docEditor', 'inTopic', 'inInstr', 'inDoiLookup', 'tplRawText', 'gapTopic', 'inMigSource'].forEach(function (id) { if ($(id)) $(id).value = ''; });
+    ['coachRecs', 'tplAuditResult', 'gapResultBox', 'sidangResultBox', 'sintaResultBox', 'migReportBox'].forEach(function (id) { if ($(id)) $(id).innerHTML = ''; });
+    if ($('coachScore')) $('coachScore').textContent = '--/100';
+    if ($('coachBar')) $('coachBar').style.width = '0%';
+    if ($('coachSummary')) $('coachSummary').textContent = 'Klik tombol di bawah untuk mendiagnosis kelengkapan bab, sitasi, & prioritas revisi.';
+    if ($('aiOutputCard')) $('aiOutputCard').hidden = true;
     if ($('aiSetupContainer')) $('aiSetupContainer').innerHTML = '';
     $$('.admin-only').forEach(function (el) { el.hidden = true; });
     $$('.demo-only').forEach(function (el) { el.hidden = true; });
@@ -667,6 +728,88 @@
     });
   };
 
+  function seedDemoScreens() {
+    // 1. Workspace: naskah contoh lengkap + notasi kimia + 1 kalimat kaku siap uji /humanizer
+    if ($('docEditor') && !$('docEditor').value.trim()) {
+      $('docEditor').value =
+        'ABSTRAK\n' +
+        'Penelitian ini menyintesis katalis Fe_2O_3/SiO_2 melalui metode impregnasi basah untuk mendegradasi zat warna metilen biru secara fotokatalitik. Optimasi variasi pH (3, 5, 7, dan 9) menunjukkan efisiensi degradasi optimum pada pH 5 sebesar 91,85 ± 0,74% dengan linearitas kurva kalibrasi R^2 = 0,99996 (Sari et al., 2024).\n' +
+        'Kata Kunci: fotokatalis, Fe_2O_3/SiO_2, metilen biru, degradasi, One-Way ANOVA\n\n' +
+        'BAB 1. PENDAHULUAN\n' +
+        'Di era industri yang berkembang pesat, penting untuk dicatat bahwa pengolahan limbah pewarna tekstil merupakan langkah yang sangat krusial dan komprehensif bagi keberlanjutan lingkungan. Limbah metilen biru bersifat stabil dan sulit terurai secara alami (Pratama & Nugroho, 2023).\n\n' +
+        'BAB 3. METODOLOGI PENELITIAN\n' +
+        '3.2 Preparasi Katalis Fe_2O_3/SiO_2 dan Uji Fotokatalitik\n' +
+        'Preparasi katalis dilakukan menggunakan metode impregnasi basah dengan prekursor Fe(NO_3)_3 (kemurnian >=99%, Merck) dan larutan H_2SO_4 0,1 M sebagai pengatur keasaman media, diikuti kalsinasi 500 °C selama 4 jam (Kurniawan & Dewi, 2024). Pengujian dilakukan pada panjang gelombang 664 nm dengan tiga kali ulangan (n = 3).\n\n' +
+        'BAB 4. HASIL DAN PEMBAHASAN\n' +
+        'Efisiensi degradasi meningkat signifikan dari pH 3 (64,20%) hingga mencapai optimum di pH 5 (91,85%) dan menurun pada pH 9 (54,60%). Uji stabilitas lima siklus pada limbah riil masih menunjukkan efisiensi >82% (Rahmawati et al., 2025).';
+      updateEditorStats();
+    }
+    if ($('inTopic') && !$('inTopic').value) $('inTopic').value = '4.2 Pengaruh pH Media Reaksi terhadap Degradasi Metilen Biru';
+    if ($('inInstr') && !$('inInstr').value) $('inInstr').value = 'Bahas optimum di pH 5 (91,85 ± 0,74%, R^2 = 0,99996). Kaitkan dengan muatan permukaan (PZC) Fe_2O_3 dan bandingkan dengan Sari2024 serta Pratama2023.';
+
+    // Research Coach pratinjau langsung
+    if ($('coachScore')) $('coachScore').textContent = '84/100';
+    if ($('coachBar')) $('coachBar').style.width = '84%';
+    if ($('coachSummary')) $('coachSummary').textContent = 'Tahap: Revisi & Sitasi — Struktur Bab 1, 3, 4 rapi dengan notasi kimia tepat. Lengkapi Abstrak bahasa Inggris & merek spektrofotometer UV-Vis.';
+    if ($('coachRecs')) {
+      $('coachRecs').innerHTML =
+        '<div class="rec-row"><span><b>#1</b> Lengkapi merek alat UV-Vis di Bab 3.</span><button class="btn sm" data-jump="TEMPLATE_ANALYZER" type="button">Audit Template</button></div>' +
+        '<div class="rec-row"><span><b>#2</b> Periksa kalimat kaku di Bab 1 via /humanizer.</span><button class="btn sm" data-jump="HUMANIZER_ACADEMIC" type="button">Buka Humanizer</button></div>';
+    }
+
+    // 2. Pustaka: contoh DOI siap klik Cek DOI
+    if ($('inDoiLookup') && !$('inDoiLookup').value) $('inDoiLookup').value = '10.1016/j.ijc.2024.108123';
+
+    // 3. Template: contoh teks pedoman + pratinjau skor kepatuhan 86/100
+    if ($('tplRawText') && !$('tplRawText').value) {
+      $('tplRawText').value = 'Pedoman Penulisan Skripsi FMIPA Kimia:\n- Font: Times New Roman 12 pt, spasi 1,5, margin 4-3-4-3 cm.\n- Abstrak Bahasa Indonesia & Inggris maksimal 250 kata + 3-5 kata kunci.\n- Gaya sitasi ACS, minimal 20 referensi (>=80% terbitan 5 tahun terakhir).';
+    }
+    if ($('tplAuditResult') && !$('tplAuditResult').innerHTML) {
+      $('tplAuditResult').innerHTML =
+        '<div class="coach-box" style="margin-top:6px"><div class="row" style="justify-content:space-between"><b>Contoh Audit Kepatuhan Template Aktif</b><span class="badge b-ok mono">86/100</span></div>' +
+        '<p style="font-size:12px;color:var(--ink-2)">Format dasar dan notasi kimia sudah sesuai Pedoman Skripsi Kimia (ACS). Prioritas perbaikan:</p>' +
+        '<ol style="margin:0;padding-left:18px;font-size:12px"><li>Tambahkan merek &amp; tipe spektrofotometer UV-Vis di Bab 3.</li><li>Tambahkan versi Abstract Bahasa Inggris (150–250 kata).</li><li>Lengkapi minimal 15 referensi tambahan terbitan 5 tahun terakhir.</li></ol></div>';
+    }
+
+    // 5. Gap, Sidang & SINTA: contoh hasil langsung tampil agar penguji langsung paham alurnya
+    if ($('gapTopic') && !$('gapTopic').value) $('gapTopic').value = 'Stabilitas siklus ulang (reusability) katalis Fe2O3/SiO2 pada limbah pewarna tekstil nyata';
+    if ($('gapResultBox') && !$('gapResultBox').innerHTML) {
+      $('gapResultBox').innerHTML =
+        '<div class="coach-box"><p style="font-size:12px"><b>Ringkasan Peta Literatur (5 Pustaka):</b> Studi Sari2024 dan Pratama2023 fokus pada larutan sintetis, sedangkan Rahmawati2025 mulai menguji limbah tekstil riil hingga 5 siklus.</p>' +
+        '<div style="padding-top:6px;border-top:1px dashed var(--line-strong);font-size:12px"><b>Celah Riset Terdeteksi:</b> Pengaruh ion pengganggu (NaCl/surfaktan) pada limbah tekstil riil terhadap regenerasi katalis Fe₂O₃/SiO₂ belum banyak dikaji.<div style="color:var(--primary);margin-top:3px"><b>Saran Rumusan Masalah:</b> Bagaimana ketahanan aktivitas fotokatalitik Fe₂O₃/SiO₂ selama 5 siklus pada matriks limbah tekstil bermuatan ion pengganggu?</div></div></div>';
+    }
+    if ($('sidangResultBox') && !$('sidangResultBox').innerHTML) {
+      $('sidangResultBox').innerHTML =
+        '<div class="coach-box"><div class="grid-3">' +
+          '<div class="kpi"><span class="k-lbl">Metodologi</span><div class="k-val">89</div></div>' +
+          '<div class="kpi"><span class="k-lbl">Bahasa/EYD</span><div class="k-val">91</div></div>' +
+          '<div class="kpi"><span class="k-lbl">Kebaruan</span><div class="k-val">84</div></div>' +
+        '</div>' +
+        '<div style="font-size:12px;padding:7px 9px;background:var(--amber-soft);border:1px solid var(--amber-line);border-radius:6px"><b>Prediksi Pertanyaan Penguji #1 (Metodologi):</b> Mengapa variasi pH dibatasi 3–9 dan bagaimana pengaruh PZC Fe₂O₃ terhadap adsorpsi?<div style="color:var(--ink-2);margin-top:3px"><i>Panduan Jawaban:</i> Jelaskan titik muatan nol (PZC) Fe₂O₃ sekitar pH 6–7 dan kompetisi ion H⁺ pada pH sangat asam.</div></div></div>';
+    }
+    if ($('sintaResultBox') && !$('sintaResultBox').innerHTML) {
+      $('sintaResultBox').innerHTML =
+        '<div class="coach-box" style="margin-top:8px">' +
+          '<div class="grid-4">' +
+            '<div class="kpi hl"><span class="k-lbl">Skor ARJUNA</span><div class="k-val">74/100</div></div>' +
+            '<div class="kpi"><span class="k-lbl">Prediksi Level</span><div class="k-val" style="font-size:15px">SINTA 2</div></div>' +
+            '<div class="kpi"><span class="k-lbl">Pustaka DOI</span><div class="k-val">80%</div></div>' +
+            '<div class="kpi"><span class="k-lbl">Struktur IMRAD</span><div class="k-val">80%</div></div>' +
+          '</div>' +
+          '<p style="font-size:12px">Contoh evaluasi otomatis berdasarkan naskah Editor &amp; 5 Pustaka Demo. Klik <b>Audit Kesiapan SINTA 1–6</b> kapan saja untuk menilai ulang naskah yang Anda ubah.</p>' +
+        '</div>';
+    }
+
+    // 7. Migrasi DB (Intip Admin): contoh ID & pratinjau Dry-Run
+    if ($('inMigSource') && !$('inMigSource').value) $('inMigSource').value = 'SPREADSHEET_SKRIPSI_LAMA_2025_DEMO';
+    if ($('migReportBox') && !$('migReportBox').innerHTML) {
+      $('migReportBox').innerHTML = '<div style="font-size:12px;color:var(--ink-2)">Contoh siap uji: klik <b>1. Pindai (Dry-Run)</b> di atas untuk melihat simulasi pencocokan data dari spreadsheet versi lama secara aman (Read-Only).</div>';
+    }
+
+    // Pastikan strip alur uji coba terlihat saat baru masuk Mode Demo
+    if ($('demoTourBar')) $('demoTourBar').hidden = false;
+  }
+
   async function startDemoMode() {
     STATE.demoRole = 'MEMBER';
     STATE.aiWidget = null;
@@ -674,8 +817,9 @@
     API.setDemoMode(true);
     API.setSession('demo-token', 'demo@tim-riset.id');
     var r = await API.call('bootstrap', {});
-    toast('Mode Demo (Peserta) aktif — coba semua fitur lalu kirim masukan di tab Kritik & Saran!', 'ok');
+    toast('Mode Demo (Peserta) aktif — semua menu sudah diisi contoh data siap coba!', 'ok');
     enterApp(r.data);
+    seedDemoScreens();
   }
   A.startDemoMode = startDemoMode;
   $('btnDemoMode').onclick = startDemoMode;
@@ -1151,12 +1295,33 @@
   };
 
   $('labSavedList').onclick = async function (e) {
+    var ld = e.target.closest('[data-loadlab]');
+    if (ld) {
+      var item = STATE.lab.find(function (x) { return x.ID_Data === ld.dataset.loadlab; });
+      if (!item) return;
+      $('labPreset').value = item.Preset_Tipe === 'perlakuan' ? 'perlakuan' : 'kalibrasi';
+      $('labTitle').value = item.Judul_Eksperimen || '';
+      $('labCond').value = item.Variabel_Satuan_JSON || '';
+      $('labInputText').value = item.Data_Mentah_JSON || '';
+      runLabCalcLocal();
+      toast('Eksperimen "' + item.Judul_Eksperimen + '" dimuat & dihitung eksak (0 ms).', 'ok');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     var d = e.target.closest('[data-dellab]');
     if (d && confirm('Hapus data eksperimen ini?')) {
       var r = await A.writeSync('lab.hapus', { id: d.dataset.dellab });
       toast(r.message, r.success ? 'ok' : 'bad');
     }
   };
+
+  if ($('demoTourBar')) {
+    $('demoTourBar').onclick = function (e) {
+      if (e.target.closest('#btnCloseTour')) { $('demoTourBar').hidden = true; return; }
+      var st = e.target.closest('[data-tour]');
+      if (st) A.navigate(st.dataset.tour);
+    };
+  }
 
   $('btnAnalyzeSpec').onclick = function () {
     A.runBusy(this, async function () {
