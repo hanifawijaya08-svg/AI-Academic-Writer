@@ -669,7 +669,6 @@
   var A = window.__ACW;
   var $ = A.$, $$ = A.$$, esc = A.esc, STATE = A.STATE, toast = A.toast;
   var writingWorkspace;
-  var tplRevision = 0;
 
   function updateEditorStats() {
     var ta = $('docEditor'), v = ta.value || '';
@@ -804,12 +803,12 @@
     STATE.me = null;
     STATE.demoRole = 'MEMBER';
     if (writingWorkspace) writingWorkspace.reset();
-    ['tplJenis', 'tplFilePdf', 'tplSaveName', 'tplSaveJson'].forEach(function (id) { $(id).value = ''; });
-    invalidateTplReview();
+    ['tplJenis', 'tplSaveName', 'tplSaveJson'].forEach(function (id) { $(id).value = ''; });
+    if (A.resetGuidelineImport) A.resetGuidelineImport();
     STATE.aiWidget = null;
     STATE.pustaka = []; STATE.templates = []; STATE.lab = []; STATE.bimbingan = []; STATE.users = [];
     STATE.feedback = { total: 0, rataRating: 0, sangatBerminat: 0, berminat: 0, rows: [] };
-    ['docEditor', 'inTopic', 'inInstr', 'inDoiLookup', 'tplRawText', 'gapTopic', 'inMigSource'].forEach(function (id) { if ($(id)) $(id).value = ''; });
+    ['docEditor', 'inTopic', 'inInstr', 'inDoiLookup', 'gapTopic', 'inMigSource'].forEach(function (id) { if ($(id)) $(id).value = ''; });
     ['coachRecs', 'tplAuditResult', 'labAiOut', 'specOut', 'gapResultBox', 'sidangResultBox', 'sintaResultBox', 'migReportBox'].forEach(function (id) { if ($(id)) $(id).innerHTML = ''; });
     if ($('coachScore')) $('coachScore').textContent = '--/100';
     if ($('coachBar')) $('coachBar').style.width = '0%';
@@ -1745,8 +1744,11 @@
   };
 
   /* ==================== TEMPLATE ANALYZER ==================== */
+  var tplRevision = 0;
+
   function invalidateTplReview() {
     tplRevision++;
+    $('tplExtractStatus').textContent = '';
     $('tplExtractBox').hidden = true;
     $('tplAdvanced').open = false;
     $('tplRuleReview').textContent = '';
@@ -1787,46 +1789,42 @@
     return prof;
   }
 
+  var guidelineImport = window.GuidelineImport.mount(invalidateTplReview);
+  A.resetGuidelineImport = guidelineImport.reset;
   $('tplJenis').onchange = invalidateTplReview;
-  $('tplFilePdf').onchange = invalidateTplReview;
-  $('tplRawText').oninput = invalidateTplReview;
   $('tplSaveJson').onchange = function () {
     try { renderTplReview(getTplReviewProfile()); }
     catch (e) { $('tplRuleReview').textContent = 'Periksa profil aturan: JSON belum valid.'; }
   };
 
   $('btnExtractTpl').onclick = function () {
-    A.runBusy(this, async function () {
-      var file = $('tplFilePdf').files && $('tplFilePdf').files[0];
+    return A.runBusy(this, async function () {
       var jenis = $('tplJenis').value;
-      if (!jenis) { $('tplJenis').focus(); toast('Pilih jenis tulisan terlebih dahulu.', 'warn'); return; }
-      var payload = { text: $('tplRawText').value.trim(), nama: file ? file.name : 'Pedoman ' + jenis, jenisDokumen: jenis };
-      if (!file && !payload.text) { toast('Unggah PDF atau tempel teks pedoman.', 'warn'); return; }
+      var status = $('tplExtractStatus');
+      if (!jenis) { $('tplJenis').focus(); status.textContent = 'Pilih jenis tulisan terlebih dahulu.'; return; }
+      var input;
+      try { input = guidelineImport.getInput(); }
+      catch (err) { status.textContent = err.message; return; }
+      var payload = { text: input.text, nama: input.nama || 'Pedoman ' + jenis, jenisDokumen: jenis };
       invalidateTplReview();
       var revision = tplRevision;
-      if (file) {
-        if (!/\.pdf$/i.test(file.name)) { toast('Pilih file PDF pedoman.', 'warn'); return; }
-        if (file.size > 8 * 1024 * 1024) { toast('Ukuran PDF melebihi 8 MB. Tempel bagian aturan yang relevan.', 'bad'); return; }
-        payload.fileBase64 = await new Promise(function (resolve, reject) {
-          var reader = new FileReader();
-          reader.onload = function () { resolve(reader.result); };
-          reader.onerror = reader.onabort = function () { reject(new Error('PDF tidak dapat dibaca. Coba pilih kembali filenya.')); };
-          reader.readAsDataURL(file);
-        });
-        payload.mime = 'application/pdf';
+      status.textContent = 'Sedang mengekstrak aturan dari teks pedoman...';
+      var r;
+      try { r = await API.call('tpl.ekstrak', payload); }
+      catch (err) {
+        if (revision === tplRevision) status.textContent = 'Permintaan tidak selesai. Periksa koneksi dan coba lagi.';
+        return;
       }
       if (revision !== tplRevision) return;
-      var r = await API.call('tpl.ekstrak', payload);
-      if (revision !== tplRevision) return;
-      if (!r.success) { toast(r.message, 'bad'); return; }
+      if (!r.success) { status.textContent = r.message || 'AI tidak dapat mengekstrak aturan. Coba lagi.'; return; }
       var prof = r.data && r.data.profil;
-      if (!prof || typeof prof !== 'object' || Array.isArray(prof)) { toast('Hasil ekstraksi belum bisa dibaca.', 'bad'); return; }
+      if (!prof || typeof prof !== 'object' || Array.isArray(prof)) { status.textContent = 'Hasil ekstraksi belum bisa dibaca. Coba bagian teks yang lebih pendek.'; return; }
       prof.jenis_dokumen = jenis;
       $('tplSaveName').value = prof.nama_template || payload.nama;
       $('tplSaveJson').value = JSON.stringify(prof, null, 2);
       renderTplReview(prof);
       $('tplExtractBox').hidden = false;
-      toast(r.message, 'ok');
+      status.textContent = 'Aturan siap diperiksa sebelum disimpan.';
     });
   };
 

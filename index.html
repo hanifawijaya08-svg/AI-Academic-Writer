@@ -412,15 +412,18 @@
             </select>
           </div>
           <div class="field">
-            <label for="tplFilePdf">Unggah PDF pedoman (maks. 8 MB)</label>
-            <input class="input" id="tplFilePdf" type="file" accept=".pdf">
+            <label for="tplGuideFile">Pilih berkas pedoman</label>
+            <input class="input" id="tplGuideFile" type="file" accept=".pdf,.docx,.md" aria-describedby="tplGuideHelp tplImportStatus">
+            <p class="writing-note" id="tplGuideHelp">PDF dan Word (.docx) maks. 8 MB; Markdown (.md) maks. 1 MB.</p>
+            <p class="writing-note" id="tplImportStatus" role="status"></p>
           </div>
           <div class="field">
-            <label for="tplRawText">Atau Tempel Teks Pedoman Penulisan / Author Guidelines</label>
+            <label for="tplRawText">Pratinjau atau tempel teks pedoman</label>
             <textarea class="textarea" id="tplRawText" style="min-height:130px" placeholder="Contoh: alat dan bahan wajib dicantumkan; margin kiri 3 cm; format sitasi IEEE."></textarea>
           </div>
-          <p class="writing-note">Pedoman dikirim ke penyedia AI yang digunakan aplikasi saat Anda menekan tombol ekstraksi.</p>
+          <p class="writing-note">Berkas dibaca di perangkat ini. Periksa dan sisakan bagian aturan yang relevan. Hanya teks di kolom ini dan nama berkas yang dikirim ke AI saat Anda menekan tombol ekstraksi.</p>
           <button class="btn primary" id="btnExtractTpl" type="button">Ekstrak Aturan Pedoman</button>
+          <p class="writing-note" id="tplExtractStatus" role="status"></p>
           <div id="tplExtractBox" hidden style="display:grid;gap:8px;padding-top:10px;border-top:1px solid var(--line)">
             <h3>Periksa hasil ekstraksi</h3>
             <div class="field"><label for="tplSaveName">Nama template</label><input class="input" id="tplSaveName"></div>
@@ -749,6 +752,7 @@
 <script defer src="js/docx-export.js?v=2.7.1-turbo2"></script>
 <script defer src="js/docx-import.js?v=2.7.1-docx"></script>
 <script defer src="js/writing.js?v=2.7.1-docx"></script>
-<script defer src="js/app.js?v=2.7.1-pedoman"></script>
+<script defer src="js/guideline-import.js?v=2.7.1-guide-files"></script>
+<script defer src="js/app.js?v=2.7.1-guide-extraction"></script>
 </body>
 </html>
