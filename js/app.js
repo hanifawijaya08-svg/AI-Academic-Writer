@@ -175,13 +175,32 @@
         STATE.templates = demoTpls;
         return wrapSesudah({ success: true, ms: 25, message: 'Template aktif diperbarui (Demo).' });
       }
-      var nt = Object.assign({ ID_Template: 'TPL-00' + (demoTpls.length + 1), Aktif: 'Ya' }, d);
+      var demoProfile = d.profil || {};
+      var demoFormat = demoProfile.format_fisik || {};
+      var nt = Object.assign({
+        ID_Template: 'TPL-00' + (demoTpls.length + 1), Aktif: 'Ya',
+        Rumpun_Ilmu: demoProfile.rumpun_ilmu || 'Umum', Gaya_Sitasi: (demoProfile.aturan_sitasi || {}).gaya || 'APA 7th',
+        Font: demoFormat.font || 'Times New Roman', Ukuran_Font: demoFormat.ukuran_font_pt || 12, Spasi: demoFormat.spasi || 1.5,
+        Profil_Aturan_JSON: JSON.stringify(demoProfile)
+      }, d);
       demoTpls.forEach(function (t) { t.Aktif = 'Tidak'; });
       demoTpls.unshift(nt); STATE.templates = demoTpls;
       return wrapSesudah({ success: true, ms: 35, message: 'Template disimpan & diaktifkan (Demo).' });
     }
     if (action === 'tpl.ekstrak') {
-      return { success: true, ms: 220, data: { profil: { nama_template: 'Pedoman Skripsi Sains / Kimia (Hasil Ekstrak)', jenis_dokumen: 'Skripsi (S1)', rumpun_ilmu: 'Sains/Kimia-Lab', format_fisik: { font: 'Times New Roman', ukuran_pt: 12, spasi: 1.5, margin_cm: '4-3-4-3' }, batas_abstrak_kata: 250, aturan_sitasi: { gaya: 'ACS', min_jumlah_referensi: 20, persen_5_tahun: 80 } } }, message: 'Profil aturan pedoman berhasil diekstrak ke JSON (Demo).' };
+      var jenisDemo = d.jenisDokumen || 'Skripsi';
+      var bagianDemo = {
+        'Laporan Praktikum': ['Tujuan', 'Alat dan Bahan', 'Hasil Pengamatan'],
+        'Skripsi': ['Pendahuluan', 'Tinjauan Pustaka', 'Metode Penelitian'],
+        'Artikel Jurnal': ['Abstrak', 'Pendahuluan', 'Metode'],
+        'Tesis': ['Pendahuluan', 'Kerangka Teoretis', 'Metodologi Penelitian']
+      };
+      return { success: true, ms: 220, data: { profil: {
+        nama_template: 'Contoh Pedoman ' + jenisDemo, jenis_dokumen: jenisDemo,
+        format_fisik: { font: 'Times New Roman', ukuran_font_pt: 12, spasi: 1.5 },
+        struktur_bab_wajib: (bagianDemo[jenisDemo] || []).map(function (bab) { return { bab: bab }; }),
+        catatan_penting: ['Contoh simulasi, bukan hasil pembacaan file Anda.']
+      } }, message: 'Contoh hasil ekstraksi ditampilkan (Demo).' };
     }
     if (action === 'user.simpan') {
       var emU = String(d.email || '').trim().toLowerCase();
@@ -475,8 +494,11 @@
     var active = STATE.templates.find(function (t) { return t.Aktif === 'Ya'; });
     $('activeTplBadge').textContent = active ? ('Template: ' + active.Nama_Template) : 'Template: Bawaan';
     $('tplListContainer').innerHTML = STATE.templates.length ? STATE.templates.map(function (t) {
+      var jenis = '';
+      try { jenis = (JSON.parse(t.Profil_Aturan_JSON) || {}).jenis_dokumen || ''; } catch (e) { }
       return '<div class="card" style="padding:10px 12px;background:var(--bg);display:flex;justify-content:space-between;align-items:center;gap:8px">' +
         '<div><b>' + esc(t.Nama_Template) + '</b> ' + (t.Aktif === 'Ya' ? '<span class="badge b-ok">Aktif</span>' : '') +
+        (jenis ? ' <span class="badge b-blue">' + esc(jenis) + '</span>' : '') +
         '<div style="font-size:11.5px;color:var(--ink-2)">' + esc(t.Rumpun_Ilmu) + ' · Sitasi ' + esc(t.Gaya_Sitasi) + ' · ' + esc(t.Font) + ' ' + esc(t.Ukuran_Font) + 'pt · Spasi ' + esc(t.Spasi) + '</div></div>' +
         '<div class="row">' + (t.Aktif !== 'Ya' ? '<button class="btn sm primary" data-acttpl="' + esc(t.ID_Template) + '">Aktifkan</button>' : '') +
         '<button class="btn sm danger" data-deltpl="' + esc(t.ID_Template) + '">Hapus</button></div></div>';
@@ -646,6 +668,8 @@
   'use strict';
   var A = window.__ACW;
   var $ = A.$, $$ = A.$$, esc = A.esc, STATE = A.STATE, toast = A.toast;
+  var writingWorkspace;
+  var tplRevision = 0;
 
   function updateEditorStats() {
     var ta = $('docEditor'), v = ta.value || '';
@@ -676,8 +700,12 @@
       var ch = btn.dataset.ch;
       if (ch === 'ALL') { btn.classList.toggle('has-content', v.trim().length > 0); return; }
       var def = CHAPTER_DEFS[ch];
-      btn.classList.toggle('has-content', !!(def && def.re.test(v)));
+      btn.classList.toggle('has-content', !!(def && findChapter(def, v)));
     });
+  }
+
+  function findChapter(def, text) {
+    return new RegExp('^(?:#{1,6}[ \\t]+)?' + def.re.source.slice(1), def.re.flags).exec(text);
   }
 
   function draftStorageKey() {
@@ -775,6 +803,9 @@
     API.setDemoMode(false);
     STATE.me = null;
     STATE.demoRole = 'MEMBER';
+    if (writingWorkspace) writingWorkspace.reset();
+    ['tplJenis', 'tplFilePdf', 'tplSaveName', 'tplSaveJson'].forEach(function (id) { $(id).value = ''; });
+    invalidateTplReview();
     STATE.aiWidget = null;
     STATE.pustaka = []; STATE.templates = []; STATE.lab = []; STATE.bimbingan = []; STATE.users = [];
     STATE.feedback = { total: 0, rataRating: 0, sangatBerminat: 0, berminat: 0, rows: [] };
@@ -996,6 +1027,25 @@
     if (!$('appShell').hidden) A.navigate((location.hash || '').replace(/^#\/?/, '') || 'workspace');
   });
 
+  writingWorkspace = window.WritingWorkspace.mount(function (text) {
+    var editor = $('docEditor');
+    if (editor.value.trim() && !window.confirm('Workspace sudah berisi draf. Ganti dengan tulisan ini?')) return false;
+    editor.value = text;
+    $('inTopic').value = '';
+    $('wsDocUrl').value = '';
+    setLastDocLink('');
+    updateEditorStats();
+    clearTimeout(_autoSaveTimer);
+    saveLocalDraft();
+    A.navigate('workspace');
+    editor.focus();
+    editor.setSelectionRange(0, 0);
+    editor.scrollTop = 0;
+    updateEditorStats();
+    toast('Tulisan dibuka di Workspace.', 'ok');
+    return true;
+  });
+
   ['input', 'keyup', 'mouseup', 'select'].forEach(function (ev) {
     $('docEditor').addEventListener(ev, updateEditorStats);
   });
@@ -1018,7 +1068,7 @@
       var def = CHAPTER_DEFS[ch];
       if (!def) return;
       var val = ta.value || '';
-      var m = def.re.exec(val);
+      var m = findChapter(def, val);
       if (m) {
         var idx = m.index;
         var lineEnd = val.indexOf('\n', idx);
@@ -1695,19 +1745,86 @@
   };
 
   /* ==================== TEMPLATE ANALYZER ==================== */
+  function invalidateTplReview() {
+    tplRevision++;
+    $('tplExtractBox').hidden = true;
+    $('tplAdvanced').open = false;
+    $('tplRuleReview').textContent = '';
+  }
+
+  function renderTplReview(prof) {
+    var fisik = prof.format_fisik || {}, sitasi = prof.aturan_sitasi || {};
+    var abstrak = prof.batas_abstrak_kata, margin = fisik.margin_cm;
+    function label(value) { return value == null || value === '' ? 'Tidak disebutkan' : esc(value); }
+    function items(values) { return Array.isArray(values) ? values.filter(Boolean).map(esc).join('; ') : ''; }
+    var marginReview = typeof margin === 'string' ? label(margin) : ['atas', 'bawah', 'kiri', 'kanan'].map(function (side) {
+      return side + ': ' + label(margin && margin[side]);
+    }).join(' · ');
+    var batas = abstrak && typeof abstrak === 'object'
+      ? 'Min: ' + label(abstrak.min) + ' · Maks: ' + label(abstrak.max)
+      : label(abstrak);
+    var sections = Array.isArray(prof.struktur_bab_wajib) ? prof.struktur_bab_wajib.filter(function (part) { return part && part.bab; }) : [];
+    var structure = sections.map(function (part) {
+      var sub = items(part.subbab_wajib), requirements = items(part.syarat_isi_khusus);
+      return '<li><b>' + esc(part.bab) + '</b>' + (sub ? ' — ' + sub : '') + (requirements ? '<br>' + requirements : '') + '</li>';
+    }).join('');
+    var notes = items(prof.catatan_penting);
+    $('tplRuleReview').innerHTML =
+      '<div><b>Jenis:</b> ' + label(prof.jenis_dokumen) + '</div>' +
+      '<div><b>Kertas:</b> ' + label(fisik.kertas) + '</div>' +
+      '<div><b>Font:</b> ' + label(fisik.font) + ' · <b>Ukuran (pt):</b> ' + label(fisik.ukuran_font_pt || fisik.ukuran_pt) + ' · <b>Spasi:</b> ' + label(fisik.spasi) + '</div>' +
+      '<div><b>Margin (cm):</b> ' + marginReview + '</div>' +
+      '<div><b>Gaya sitasi:</b> ' + label(sitasi.gaya) + ' · <b>Min. referensi:</b> ' + label(sitasi.min_jumlah_referensi) + '</div>' +
+      '<div><b>Batas kata abstrak:</b> ' + batas + '</div>' +
+      '<div><b>Struktur wajib:</b> ' + (structure ? '<ul style="padding-left:20px">' + structure + '</ul>' : 'Tidak disebutkan') + '</div>' +
+      (notes ? '<div><b>Catatan:</b> ' + notes + '</div>' : '');
+  }
+
+  function getTplReviewProfile() {
+    var prof = JSON.parse($('tplSaveJson').value);
+    if (!prof || typeof prof !== 'object' || Array.isArray(prof)) throw new Error('Profil harus berupa objek.');
+    prof.jenis_dokumen = $('tplJenis').value;
+    return prof;
+  }
+
+  $('tplJenis').onchange = invalidateTplReview;
+  $('tplFilePdf').onchange = invalidateTplReview;
+  $('tplRawText').oninput = invalidateTplReview;
+  $('tplSaveJson').onchange = function () {
+    try { renderTplReview(getTplReviewProfile()); }
+    catch (e) { $('tplRuleReview').textContent = 'Periksa profil aturan: JSON belum valid.'; }
+  };
+
   $('btnExtractTpl').onclick = function () {
     A.runBusy(this, async function () {
       var file = $('tplFilePdf').files && $('tplFilePdf').files[0];
-      var payload = { text: $('tplRawText').value.trim(), nama: file ? file.name : 'Pedoman Kustom' };
+      var jenis = $('tplJenis').value;
+      if (!jenis) { $('tplJenis').focus(); toast('Pilih jenis tulisan terlebih dahulu.', 'warn'); return; }
+      var payload = { text: $('tplRawText').value.trim(), nama: file ? file.name : 'Pedoman ' + jenis, jenisDokumen: jenis };
+      if (!file && !payload.text) { toast('Unggah PDF atau tempel teks pedoman.', 'warn'); return; }
+      invalidateTplReview();
+      var revision = tplRevision;
       if (file) {
-        if (file.size > 8 * 1024 * 1024) { toast('Ukuran PDF melebihi 8 MB. Gunakan teks ringkas atau Drive ID.', 'bad'); return; }
-        payload.fileBase64 = await new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.readAsDataURL(file); });
+        if (!/\.pdf$/i.test(file.name)) { toast('Pilih file PDF pedoman.', 'warn'); return; }
+        if (file.size > 8 * 1024 * 1024) { toast('Ukuran PDF melebihi 8 MB. Tempel bagian aturan yang relevan.', 'bad'); return; }
+        payload.fileBase64 = await new Promise(function (resolve, reject) {
+          var reader = new FileReader();
+          reader.onload = function () { resolve(reader.result); };
+          reader.onerror = reader.onabort = function () { reject(new Error('PDF tidak dapat dibaca. Coba pilih kembali filenya.')); };
+          reader.readAsDataURL(file);
+        });
         payload.mime = 'application/pdf';
       }
+      if (revision !== tplRevision) return;
       var r = await API.call('tpl.ekstrak', payload);
+      if (revision !== tplRevision) return;
       if (!r.success) { toast(r.message, 'bad'); return; }
-      $('tplSaveName').value = (r.data.profil && r.data.profil.nama_template) || payload.nama;
-      $('tplSaveJson').value = JSON.stringify(r.data.profil, null, 2);
+      var prof = r.data && r.data.profil;
+      if (!prof || typeof prof !== 'object' || Array.isArray(prof)) { toast('Hasil ekstraksi belum bisa dibaca.', 'bad'); return; }
+      prof.jenis_dokumen = jenis;
+      $('tplSaveName').value = prof.nama_template || payload.nama;
+      $('tplSaveJson').value = JSON.stringify(prof, null, 2);
+      renderTplReview(prof);
       $('tplExtractBox').hidden = false;
       toast(r.message, 'ok');
     });
@@ -1715,15 +1832,15 @@
 
   $('btnSaveTpl').onclick = function () {
     A.runBusy(this, async function () {
-      var prof = {}; try { prof = JSON.parse($('tplSaveJson').value); } catch (e) { toast('JSON profil tidak valid.', 'bad'); return; }
+      var prof; try { prof = getTplReviewProfile(); } catch (e) { toast('JSON profil tidak valid.', 'bad'); return; }
+      var nama = $('tplSaveName').value.trim();
+      if (!nama) { $('tplSaveName').focus(); toast('Isi nama template terlebih dahulu.', 'warn'); return; }
       var r = await A.writeSync('tpl.simpan', {
-        Nama_Template: $('tplSaveName').value.trim(),
-        Rumpun_Ilmu: prof.rumpun_ilmu || 'Umum',
-        Gaya_Sitasi: (prof.aturan_sitasi && prof.aturan_sitasi.gaya) || 'APA 7th',
+        Nama_Template: nama,
         profil: prof, Aktif: 'Ya'
       });
       toast(r.message, r.success ? 'ok' : 'bad');
-      if (r.success) $('tplExtractBox').hidden = true;
+      if (r.success) invalidateTplReview();
     });
   };
 

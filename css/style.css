@@ -184,6 +184,19 @@ a:hover { text-decoration: underline; }
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 
+.writing-layout, .writing-card { display: grid; gap: 14px; }
+.writing-layout > .grid-2 { align-items: start; }
+.writing-card { min-width: 0; }
+.writing-note { font-size: 13px; color: var(--ink-2); }
+.writing-note:empty { display: none; }
+.writing-card .writing-type { min-height: 54px; height: auto; padding: 8px 10px; white-space: normal; }
+.writing-type[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-soft); color: var(--ink); }
+.writing-card .btn, .writing-card input[type="file"] { min-height: 44px; }
+.writing-card input[type="file"] { min-width: 0; }
+.writing-card summary { align-content: center; min-height: 44px; cursor: pointer; font-weight: 600; }
+.writing-card dt { margin-top: 9px; font-weight: 600; }
+.writing-card dd { margin: 0; color: var(--ink-2); }
+
 /* BADGES & KPI */
 .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .b-ok { background: var(--ok-soft); color: var(--ok-ink); }

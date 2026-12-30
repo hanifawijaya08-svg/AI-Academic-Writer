@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=2.7.1-turbo2">
+  <link rel="stylesheet" href="css/style.css?v=2.7.1-tulisan">
 </head>
 <body>
 
@@ -73,6 +73,7 @@
 
     <nav class="nav-tabs" aria-label="Navigasi utama">
       <button class="nav-btn active" data-route="workspace">Workspace</button>
+      <button class="nav-btn" data-route="tulisan">Buat Tulisan</button>
       <button class="nav-btn" data-route="pustaka">Pustaka <span class="cnt" id="cntRef">0</span></button>
       <button class="nav-btn" data-route="template">Template <span class="cnt" id="cntTpl">0</span></button>
       <button class="nav-btn" data-route="lab">Data Lab</button>
@@ -312,6 +313,49 @@
       </div>
     </section>
 
+    <section class="page" id="page-tulisan" aria-labelledby="writingHeading">
+      <div class="writing-layout">
+        <header>
+          <h2 id="writingHeading">Buat Tulisan</h2>
+          <p class="writing-note">Mulai dari kerangka umum atau bawa naskah sendiri. Keduanya dibuka di editor Workspace.</p>
+        </header>
+        <div class="grid-2">
+          <div class="card writing-card">
+            <h3>Pilih jenis tulisan</h3>
+            <div class="grid-2" id="writingTypes" role="group" aria-label="Jenis tulisan"></div>
+            <p class="writing-note">Kerangka umum ini bisa disesuaikan dengan pedoman kampus, laboratorium, atau jurnal Anda.</p>
+            <div class="field">
+              <label for="writingPreview" id="writingPreviewLabel">Pratinjau kerangka</label>
+              <textarea class="textarea" id="writingPreview" rows="8" readonly></textarea>
+            </div>
+            <details id="writingGuide">
+              <summary>Panduan isi tiap bagian</summary>
+              <dl id="writingGuideList"></dl>
+            </details>
+            <div class="row">
+              <button class="btn primary" id="btnWritingTemplate" type="button">Gunakan Kerangka</button>
+            </div>
+          </div>
+          <div class="card writing-card">
+            <h3>Lanjutkan dari naskah sendiri</h3>
+            <div class="field">
+              <label for="writingImportFile">Unggah naskah (.docx, .txt, atau .md)</label>
+              <input class="input" type="file" id="writingImportFile" accept=".docx,.txt,.md" aria-describedby="writingImportHint">
+              <p id="writingImportHint" class="writing-note">Maks. 5 MB untuk Word, 1 MB untuk file teks, dan 250.000 karakter naskah. File dibaca di browser tanpa diunggah ke server.</p>
+            </div>
+            <div class="field">
+              <label for="writingImportText">Tempel teks atau periksa isi file</label>
+              <textarea class="textarea" id="writingImportText" rows="12" placeholder="Tempel naskah Anda di sini, termasuk teks yang disalin dari Word atau Google Docs."></textarea>
+            </div>
+            <p class="writing-note" id="writingImportStatus" role="status"></p>
+            <div class="row">
+              <button class="btn primary" id="btnWritingImport" type="button" disabled>Buka di Editor</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- 2. PUSTAKA REFERENSI (CROSSREF + OPENALEX) -->
     <section class="page" id="page-pustaka">
       <div class="grid-2" style="margin-bottom:14px">
@@ -356,19 +400,36 @@
     <section class="page" id="page-template">
       <div class="grid-2">
         <div class="card" style="display:grid;gap:12px">
-          <div class="card-head"><span class="card-title">Unggah / Ekstrak Pedoman Skripsi &amp; Jurnal</span><span class="badge b-amber">Extract-Once (1x)</span></div>
+          <div class="card-head"><h2 class="card-title">Unggah &amp; Ekstrak Pedoman Penulisan</h2></div>
           <div class="field">
-            <label for="tplFilePdf">Unggah File PDF Pedoman (Maks. 8 MB · Gemini Multimodal)</label>
+            <label for="tplJenis">Jenis tulisan</label>
+            <select class="select" id="tplJenis" required>
+              <option value="">Pilih jenis tulisan</option>
+              <option>Laporan Praktikum</option>
+              <option>Skripsi</option>
+              <option>Artikel Jurnal</option>
+              <option>Tesis</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="tplFilePdf">Unggah PDF pedoman (maks. 8 MB)</label>
             <input class="input" id="tplFilePdf" type="file" accept=".pdf">
           </div>
           <div class="field">
             <label for="tplRawText">Atau Tempel Teks Pedoman Penulisan / Author Guidelines</label>
-            <textarea class="textarea" id="tplRawText" style="min-height:130px" placeholder="Tempel syarat margin, font, batas kata abstrak, gaya sitasi, dan struktur bab wajib kampus/jurnal..."></textarea>
+            <textarea class="textarea" id="tplRawText" style="min-height:130px" placeholder="Contoh: alat dan bahan wajib dicantumkan; margin kiri 3 cm; format sitasi IEEE."></textarea>
           </div>
-          <button class="btn primary" id="btnExtractTpl" type="button">Ekstrak Profil Aturan ke JSON</button>
+          <p class="writing-note">Pedoman dikirim ke penyedia AI yang digunakan aplikasi saat Anda menekan tombol ekstraksi.</p>
+          <button class="btn primary" id="btnExtractTpl" type="button">Ekstrak Aturan Pedoman</button>
           <div id="tplExtractBox" hidden style="display:grid;gap:8px;padding-top:10px;border-top:1px solid var(--line)">
-            <div class="field"><label>Nama Template</label><input class="input" id="tplSaveName"></div>
-            <div class="field"><label>Profil Aturan JSON (Dapat Diedit Manual)</label><textarea class="textarea mono" id="tplSaveJson" style="min-height:120px"></textarea></div>
+            <h3>Periksa hasil ekstraksi</h3>
+            <div class="field"><label for="tplSaveName">Nama template</label><input class="input" id="tplSaveName"></div>
+            <div class="coach-box" id="tplRuleReview" aria-live="polite"></div>
+            <p class="writing-note">Periksa hasilnya dengan pedoman asli. Format yang tidak disebutkan memakai bawaan aplikasi saat ekspor, bukan aturan resmi pedoman.</p>
+            <details id="tplAdvanced">
+              <summary>Edit aturan lanjutan (JSON)</summary>
+              <div class="field"><label for="tplSaveJson">Profil aturan</label><textarea class="textarea mono" id="tplSaveJson" style="min-height:120px"></textarea></div>
+            </details>
             <button class="btn navy" id="btnSaveTpl" type="button">Simpan &amp; Aktifkan Template</button>
           </div>
         </div>
@@ -686,6 +747,8 @@
 <script defer src="js/math-lab.js?v=2.7.1-turbo2"></script>
 <script defer src="js/ai-setup.js?v=2.7.1-turbo2"></script>
 <script defer src="js/docx-export.js?v=2.7.1-turbo2"></script>
-<script defer src="js/app.js?v=2.7.1-turbo2"></script>
+<script defer src="js/docx-import.js?v=2.7.1-docx"></script>
+<script defer src="js/writing.js?v=2.7.1-docx"></script>
+<script defer src="js/app.js?v=2.7.1-pedoman"></script>
 </body>
 </html>
