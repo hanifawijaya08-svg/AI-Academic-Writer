@@ -104,21 +104,31 @@
 
   function renderMd(md) {
     var lines = String(md || '').split(/\r?\n/), out = [], inUl = false;
-    lines.forEach(function (raw) {
-      var t = raw.trim();
-      if (!t) { if (inUl) { out.push('</ul>'); inUl = false; } return; }
+    for (var index = 0; index < lines.length; index++) {
+      var t = lines[index].trim();
+      if (!t) { if (inUl) { out.push('</ul>'); inUl = false; } continue; }
       if (/^[-*]\s+/.test(t)) {
         if (!inUl) { out.push('<ul>'); inUl = true; }
         out.push('<li>' + renderInline(t.replace(/^[-*]\s+/, '')) + '</li>');
-        return;
+        continue;
       }
       if (inUl) { out.push('</ul>'); inUl = false; }
+      var table = window.DocxExport.readMarkdownTable(lines, index);
+      if (table) {
+        out.push('<div class="paper-tbl-wrap"><table class="science-md-table" style="--table-columns:' + table.headers.length + '"><thead><tr>' +
+          table.headers.map(function (cell) { return '<th scope="col">' + renderInline(cell) + '</th>'; }).join('') +
+          '</tr></thead><tbody>' + table.rows.map(function (row) {
+            return '<tr>' + row.map(function (cell) { return '<td>' + renderInline(cell) + '</td>'; }).join('') + '</tr>';
+          }).join('') + '</tbody></table></div>');
+        index = table.next - 1;
+        continue;
+      }
       if (/^###\s+/.test(t)) out.push('<h3>' + renderInline(t.replace(/^###\s+/, '')) + '</h3>');
       else if (/^##\s+/.test(t)) out.push('<h2>' + renderInline(t.replace(/^##\s+/, '')) + '</h2>');
       else if (/^#\s+/.test(t)) out.push('<h1>' + renderInline(t.replace(/^#\s+/, '')) + '</h1>');
       else if (/^>\s+/.test(t)) out.push('<blockquote style="border-left:3px solid var(--amber);padding:4px 10px;background:var(--amber-soft);color:var(--amber-ink);margin:6px 0;font-size:12px">' + renderInline(t.replace(/^>\s+/, '')) + '</blockquote>');
       else out.push('<p>' + renderInline(t) + '</p>');
-    });
+    }
     if (inUl) out.push('</ul>');
     return out.join('');
   }
@@ -1121,6 +1131,7 @@
     $('docEditor').addEventListener(ev, updateEditorStats);
   });
   $('docEditor').addEventListener('input', scheduleAutoSave);
+  window.ScientificEditor.mount($('docEditor'));
   if ($('wsDocUrl')) $('wsDocUrl').addEventListener('input', scheduleAutoSave);
   if ($('inTopic')) $('inTopic').addEventListener('input', scheduleAutoSave);
 
@@ -1184,19 +1195,12 @@
   };
 
   function renderAcademicDoc(rawText) {
-    var lines = String(rawText || '').split(/\r?\n/), out = [];
-    lines.forEach(function (raw) {
+    return A.renderMd(String(rawText || '').split(/\r?\n/).map(function (raw) {
       var t = raw.trim();
-      if (!t) return;
-      if (/^(ABSTRAK|ABSTRACT|BAB\s+[0-9IVX]+\b|DAFTAR\s+PUSTAKA)/i.test(t)) {
-        out.push('<h1>' + esc(t) + '</h1>');
-      } else if (/^\d+\.\d+\s+/.test(t)) {
-        out.push('<h3>' + A.renderMd(t).replace(/^<p>|<\/p>$/g, '') + '</h3>');
-      } else {
-        out.push(A.renderMd(t));
-      }
-    });
-    return out.join('');
+      if (/^(ABSTRAK|ABSTRACT|BAB\s+[0-9IVX]+\b|DAFTAR\s+PUSTAKA)/i.test(t)) return '# ' + t;
+      if (/^\d+\.\d+\s+/.test(t)) return '### ' + t;
+      return raw;
+    }).join('\n'));
   }
 
   function buildLabTableHtml(res) {

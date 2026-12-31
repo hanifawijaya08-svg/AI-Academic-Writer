@@ -206,11 +206,40 @@
     return '<w:p>' + (ppr.length ? '<w:pPr>' + ppr.join('') + '</w:pPr>' : '') + runs + '</w:p>';
   }
 
+  function markdownTableCells(line) {
+    var text = (line || '').trim();
+    if (!/^\|.+\|$/.test(text)) return null;
+    return text.slice(1, -1).split('|').map(function (cell) { return cell.trim(); });
+  }
+
+  function isTableSeparator(cells, width) {
+    return cells && cells.length === width && cells.every(function (cell) { return /^:?-{3,}:?$/.test(cell); });
+  }
+
+  function readMarkdownTable(lines, start) {
+    var headers = markdownTableCells(lines[start]);
+    if (!headers || !isTableSeparator(markdownTableCells(lines[start + 1]), headers.length)) return null;
+    var rows = [], next = start + 2;
+    while (next < lines.length) {
+      var cells = markdownTableCells(lines[next]);
+      if (!cells || cells.length !== headers.length || isTableSeparator(markdownTableCells(lines[next + 1]), cells.length)) break;
+      rows.push(cells);
+      next++;
+    }
+    return { headers: headers, rows: rows, next: next };
+  }
+
   function appendAcademicBlock(bodyParts, rawText, st) {
     var lines = String(rawText || '').split(/\r?\n/);
-    lines.forEach(function (raw) {
-      var t = raw.trim();
-      if (!t) return;
+    for (var index = 0; index < lines.length; index++) {
+      var t = lines[index].trim();
+      if (!t) continue;
+      var table = readMarkdownTable(lines, index);
+      if (table) {
+        bodyParts.push(makeTableXml(table.headers, table.rows, st));
+        index = table.next - 1;
+        continue;
+      }
       if (/^#\s+/.test(t) || /^(ABSTRAK|ABSTRACT|BAB\s+[0-9IVX]+\b|DAFTAR\s+PUSTAKA)/i.test(t)) {
         var h1 = t.replace(/^#\s+/, '').toUpperCase();
         bodyParts.push(makePara(h1, { style: 'Heading1', align: 'center', bold: true, sz: st.sz + 4, spaceBefore: 240, spaceAfter: 120 }));
@@ -223,12 +252,12 @@
       } else {
         bodyParts.push(makePara(t, { align: 'both', spaceAfter: 120, lineTwip: st.lineTwip }));
       }
-    });
+    }
   }
 
   function makeTableXml(headers, rows, st) {
     var colCount = headers.length;
-    var tblW = 9000;
+    var tblW = Math.max(1440, 11906 - Math.round((st.margin.left + st.margin.right) * 567));
     var colW = Math.floor(tblW / Math.max(1, colCount));
     var grid = headers.map(function () { return '<w:gridCol w:w="' + colW + '"/>'; }).join('');
     var borders =
@@ -479,6 +508,7 @@
   global.DocxExport = {
     parseMarginCm: parseMarginCm,
     parseTemplateStyle: parseTemplateStyle,
+    readMarkdownTable: readMarkdownTable,
     buildDocxBytes: buildDocxBytes,
     svgToPngBytes: svgToPngBytes,
     downloadDocx: downloadDocx

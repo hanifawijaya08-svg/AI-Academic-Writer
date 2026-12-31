@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=2.7.1-template-status">
+  <link rel="stylesheet" href="css/style.css?v=2.7.1-table-layout">
 </head>
 <body>
 
@@ -148,7 +148,37 @@
             <span class="autosave-pill" id="autosaveStatus">Draf siap</span>
             <a class="btn sm" id="btnOpenLastDoc" href="#" target="_blank" rel="noopener" hidden style="border-color:var(--ok);color:var(--ok)">Buka Docs ↗</a>
           </div>
-          <textarea id="docEditor" class="doc-editor" placeholder="Tulis atau tempel draf skripsi/tesis/jurnal di sini — atau klik 'Baca Docs' untuk menarik langsung dari Google Docs Anda. Blok sebagian kalimat lalu jalankan Parafrase / Terjemah di panel kanan."></textarea>
+          <div class="science-tools" role="group" aria-label="Alat penyuntingan naskah">
+            <details class="science-tool">
+              <summary>Simbol Ilmiah</summary>
+              <div class="science-tool-content">
+                <label for="scienceSymbolKind">Kategori simbol</label>
+                <select class="select" id="scienceSymbolKind">
+                  <option value="kimia">Kimia</option><option value="matematika">Matematika</option>
+                  <option value="statistik">Statistik</option><option value="indeks">Subskrip &amp; superskrip</option>
+                </select>
+                <div class="science-symbols" id="scienceSymbols" role="group" aria-label="Pilihan simbol"></div>
+                <p class="writing-note">Klik simbol untuk menyisipkannya di kursor atau mengganti teks terblok.</p>
+              </div>
+            </details>
+            <details class="science-tool">
+              <summary>Sisipkan Tabel</summary>
+              <div class="science-tool-content">
+                <form class="science-table-form" id="scienceTableForm">
+                  <label for="scienceTableColumns">Kolom <input class="input" id="scienceTableColumns" name="columns" type="number" min="1" max="8" value="3" required></label>
+                  <label for="scienceTableRows">Baris isi <input class="input" id="scienceTableRows" name="rows" type="number" min="1" max="20" value="2" required></label>
+                  <button class="btn primary" type="submit">Sisipkan</button>
+                </form>
+                <div class="science-table-actions" role="group" aria-label="Ubah ukuran tabel" aria-describedby="scienceTableHint">
+                  <button class="btn" id="scienceAddTableRow" type="button">Tambah Baris di Bawah</button>
+                  <button class="btn" id="scienceAddTableColumn" type="button">Tambah Kolom di Kanan</button>
+                </div>
+                <p class="writing-note" id="scienceTableHint">Isi teks di antara tanda |. Untuk menambah baris atau kolom, letakkan kursor di sel yang dituju.</p>
+                <p class="writing-note" id="scienceTableStatus" role="status"></p>
+              </div>
+            </details>
+          </div>
+          <textarea id="docEditor" class="doc-editor" aria-label="Naskah ilmiah" placeholder="Tulis atau tempel draf skripsi/tesis/jurnal di sini — atau klik 'Baca Docs' untuk menarik langsung dari Google Docs Anda. Blok sebagian kalimat lalu jalankan Parafrase / Terjemah di panel kanan."></textarea>
           <div class="doc-stats">
             <span>Total: <b id="statWords">0 kata</b> · Terblok: <b id="statSel">0 kata</b> · Karakter: <b id="statChars">0</b></span>
             <div class="row">
@@ -771,10 +801,11 @@
 <script defer src="js/api.js?v=2.7.1-turbo2"></script>
 <script defer src="js/math-lab.js?v=2.7.1-turbo2"></script>
 <script defer src="js/ai-setup.js?v=2.7.1-turbo2"></script>
-<script defer src="js/docx-export.js?v=2.7.1-turbo2"></script>
+<script defer src="js/docx-export.js?v=2.7.1-scientific-editor"></script>
 <script defer src="js/docx-import.js?v=2.7.1-docx"></script>
 <script defer src="js/writing.js?v=2.7.1-docx"></script>
 <script defer src="js/guideline-import.js?v=2.7.1-guide-files"></script>
-<script defer src="js/app.js?v=2.7.1-template-status"></script>
+<script defer src="js/scientific-editor.js?v=2.7.1-table-layout"></script>
+<script defer src="js/app.js?v=2.7.1-table-layout"></script>
 </body>
 </html>
