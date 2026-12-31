@@ -16,9 +16,53 @@
   var STATE = {
     me: null, config: null, ai: [], pustaka: [], templates: [], lab: [], gap: [], bimbingan: [], users: [], rahasia: {},
     feedback: { total: 0, rataRating: 0, sangatBerminat: 0, berminat: 0, rows: [] },
-    demoRole: 'MEMBER', fbRating: 0,
+    demoRole: 'MEMBER', demoTemplatesInitialized: false, fbRating: 0,
     lastOutput: '', lastLabResult: null, lastSelStart: 0, lastSelEnd: 0, busy: false, aiWidget: null
   };
+
+  var TEMPLATE_TYPES = ['Laporan Praktikum', 'Skripsi', 'Artikel Jurnal', 'Tesis'];
+  var demoTemplateSequence = 3;
+
+  function tplProfile(row) {
+    try {
+      var profile = JSON.parse(row.Profil_Aturan_JSON || '{}');
+      return profile && typeof profile === 'object' && !Array.isArray(profile) ? profile : null;
+    } catch (err) { return null; }
+  }
+
+  function tplKind(row) {
+    var kind = (tplProfile(row) || {}).jenis_dokumen;
+    return TEMPLATE_TYPES.includes(kind) ? kind : '';
+  }
+
+  function tplOwner(row) { return String(row.Pemilik_Email || '').trim().toLowerCase() || 'tim'; }
+
+  function activeForKind(rows, kind) {
+    if (!TEMPLATE_TYPES.includes(kind)) return null;
+    var owner = tplOwner({ Pemilik_Email: STATE.me && STATE.me.email });
+    var active = rows.filter(function (row) { return row.Aktif === 'Ya' && tplKind(row) === kind; });
+    var personal = active.filter(function (row) { return tplOwner(row) === owner; });
+    var candidates = personal.length ? personal : active.filter(function (row) { return tplOwner(row) === 'tim'; });
+    return candidates.length === 1 ? candidates[0] : null;
+  }
+
+  function workspaceTemplate() {
+    var type = $('selDocType').value;
+    var aliases = { 'Skripsi (S1)': 'Skripsi', 'Tesis (S2)': 'Tesis', 'Jurnal Ilmiah': 'Artikel Jurnal' };
+    return activeForKind(STATE.templates, aliases[type] || type);
+  }
+
+  function renderAuditTarget() {
+    var kind = $('tplAuditJenis').value;
+    var active = activeForKind(STATE.templates, kind);
+    $('tplAuditTarget').textContent = 'Sumber naskah: editor Workspace. ' + (active ? 'Template audit: ' + active.Nama_Template + '.' :
+      (kind ? 'Belum ada template aktif yang dapat dipakai untuk ' + kind + '.' : 'Pilih jenis tulisan untuk melihat template yang dipakai.'));
+  }
+
+  function renderWorkspaceTemplate() {
+    var active = workspaceTemplate();
+    $('activeTplBadge').textContent = active ? ('Template: ' + active.Nama_Template) : 'Template: Bawaan';
+  }
 
   /* ==================== TOAST, THEME & PERF ==================== */
   var _toastTimer = null;
@@ -110,11 +154,13 @@
       { ID_Ref: 'REF-004', CiteKey: 'Kurniawan2024', DOI: '10.1016/j.apcatb.2024.123456', Judul: 'FTIR and XRD Structural Characterization of Calcined Fe2O3/SiO2 Photocatalysts', Penulis: 'Kurniawan, A., & Dewi, S. P.', Tahun: '2024', Jurnal_Penerbit: 'Applied Catalysis B: Environmental', Volume_Issue_Hal: 'Vol. 342 pp. 123456', Status_Verifikasi: 'OpenAlex', Tag: 'FTIR, XRD', Ringkasan: 'Puncak Fe-O di 540 cm^-1 dan Si-O-Si di 1080 cm^-1 menandakan keberhasilan impregnasi.' },
       { ID_Ref: 'REF-005', CiteKey: 'Sugiyono2022', DOI: '', Judul: 'Metode Penelitian Kuantitatif, Kualitatif, dan R&D (Edisi Revisi)', Penulis: 'Sugiyono', Tahun: '2022', Jurnal_Penerbit: 'Penerbit Alfabeta Bandung', Volume_Issue_Hal: 'ISBN 978-602-289-533-6', Status_Verifikasi: 'Manual', Tag: 'Buku, Metodologi', Ringkasan: 'Referensi buku metodologi rancangan eksperimen dan analisis One-Way ANOVA.' }
     ];
-    var demoTpls = STATE.templates.length ? STATE.templates : [
-      { ID_Template: 'TPL-001', Nama_Template: 'Pedoman Skripsi Sains / Kimia (Standar)', Rumpun_Ilmu: 'Sains/Kimia-Lab', Gaya_Sitasi: 'ACS', Font: 'Times New Roman', Ukuran_Font: '12', Spasi: '1.5', Margin_Cm: '4-3-4-3', Batas_Abstrak_Kata: '250', Aktif: 'Ya', Profil_Aturan_JSON: '{"nama_template":"Pedoman Skripsi Kimia","aturan_sitasi":{"gaya":"ACS","min_jumlah_referensi":20,"persen_5_tahun":80}}' },
+    var demoTpls = STATE.demoTemplatesInitialized ? STATE.templates : [
+      { ID_Template: 'TPL-001', Nama_Template: 'Pedoman Skripsi Sains / Kimia (Standar)', Rumpun_Ilmu: 'Sains/Kimia-Lab', Gaya_Sitasi: 'ACS', Font: 'Times New Roman', Ukuran_Font: '12', Spasi: '1.5', Margin_Cm: '4-3-4-3', Batas_Abstrak_Kata: '250', Aktif: 'Ya', Profil_Aturan_JSON: '{"nama_template":"Pedoman Skripsi Kimia","jenis_dokumen":"Skripsi","aturan_sitasi":{"gaya":"ACS","min_jumlah_referensi":20,"persen_5_tahun":80}}' },
       { ID_Template: 'TPL-002', Nama_Template: 'Standar Skripsi & Tesis Umum (APA 7th)', Rumpun_Ilmu: 'Umum', Gaya_Sitasi: 'APA 7th', Font: 'Times New Roman', Ukuran_Font: '12', Spasi: '1.5', Margin_Cm: '4-3-4-3', Batas_Abstrak_Kata: '250', Aktif: 'Tidak', Profil_Aturan_JSON: '{"nama_template":"Standar Umum APA 7th","aturan_sitasi":{"gaya":"APA 7th","min_jumlah_referensi":15}}' },
-      { ID_Template: 'TPL-003', Nama_Template: 'Author Guidelines Jurnal SINTA 2 (IEEE)', Rumpun_Ilmu: 'Teknik/IT', Gaya_Sitasi: 'IEEE', Font: 'Times New Roman', Ukuran_Font: '10', Spasi: '1.0', Margin_Cm: '2.5-2.5-2.5-2.5', Batas_Abstrak_Kata: '200', Aktif: 'Tidak', Profil_Aturan_JSON: '{"nama_template":"Jurnal SINTA 2 IEEE","aturan_sitasi":{"gaya":"IEEE","min_jumlah_referensi":25,"wajib_doi":true}}' }
+      { ID_Template: 'TPL-003', Nama_Template: 'Author Guidelines Jurnal SINTA 2 (IEEE)', Rumpun_Ilmu: 'Teknik/IT', Gaya_Sitasi: 'IEEE', Font: 'Times New Roman', Ukuran_Font: '10', Spasi: '1.0', Margin_Cm: '2.5-2.5-2.5-2.5', Batas_Abstrak_Kata: '200', Aktif: 'Tidak', Profil_Aturan_JSON: '{"nama_template":"Jurnal SINTA 2 IEEE","jenis_dokumen":"Artikel Jurnal","aturan_sitasi":{"gaya":"IEEE","min_jumlah_referensi":25,"wajib_doi":true}}' }
     ];
+    STATE.templates = demoTpls;
+    STATE.demoTemplatesInitialized = true;
     var demoLabs = STATE.lab.length ? STATE.lab : [
       { ID_Data: 'LAB-001', Judul_Eksperimen: 'Kurva Kalibrasi Metilen Biru (UV-Vis 664 nm)', Preset_Tipe: 'kalibrasi', Rumpun_Ilmu: 'Sains/Kimia-Lab', Variabel_Satuan_JSON: 'pH 5, suhu 25 °C, pelarut akuades, n = 3', Data_Mentah_JSON: '2.0, 0.086, 0.088, 0.085\n5.0, 0.210, 0.208, 0.213\n10.0, 0.418, 0.415, 0.421\n15.0, 0.624, 0.629, 0.621\n20.0, 0.822, 0.829, 0.826' },
       { ID_Data: 'LAB-002', Judul_Eksperimen: 'Uji Variasi pH 3–9 Degradasi Metilen Biru (One-Way ANOVA)', Preset_Tipe: 'perlakuan', Rumpun_Ilmu: 'Sains/Kimia-Lab', Variabel_Satuan_JSON: 'Konsentrasi awal 20 mg/L, waktu 90 mnt, n = 3', Data_Mentah_JSON: 'pH 3, 63.4, 65.1, 64.1\npH 5, 91.2, 92.6, 91.8\npH 7, 77.3, 79.5, 78.4\npH 9, 54.0, 55.2, 54.6' },
@@ -170,22 +216,39 @@
       return wrapSesudah({ success: true, ms: 25, message: 'Data eksperimen dihapus (Demo).' });
     }
     if (action === 'tpl.simpan') {
-      if (d.ID_Template && d.Aktif === 'Ya') {
-        demoTpls.forEach(function (t) { t.Aktif = t.ID_Template === d.ID_Template ? 'Ya' : 'Tidak'; });
-        STATE.templates = demoTpls;
-        return wrapSesudah({ success: true, ms: 25, message: 'Template aktif diperbarui (Demo).' });
-      }
+      var existing = demoTpls.find(function (row) { return row.ID_Template === d.ID_Template; });
+      if (d.ID_Template && !existing) return { success: false, message: 'Template tidak ditemukan.' };
       var demoProfile = d.profil || {};
       var demoFormat = demoProfile.format_fisik || {};
-      var nt = Object.assign({
-        ID_Template: 'TPL-00' + (demoTpls.length + 1), Aktif: 'Ya',
-        Rumpun_Ilmu: demoProfile.rumpun_ilmu || 'Umum', Gaya_Sitasi: (demoProfile.aturan_sitasi || {}).gaya || 'APA 7th',
-        Font: demoFormat.font || 'Times New Roman', Ukuran_Font: demoFormat.ukuran_font_pt || 12, Spasi: demoFormat.spasi || 1.5,
+      var nextTpl = Object.assign({}, existing || { ID_Template: 'TPL-DEMO-' + (++demoTemplateSequence), Pemilik_Email: STATE.me && STATE.me.email }, d, {
         Profil_Aturan_JSON: JSON.stringify(demoProfile)
-      }, d);
-      demoTpls.forEach(function (t) { t.Aktif = 'Tidak'; });
-      demoTpls.unshift(nt); STATE.templates = demoTpls;
-      return wrapSesudah({ success: true, ms: 35, message: 'Template disimpan & diaktifkan (Demo).' });
+      });
+      nextTpl.Rumpun_Ilmu = demoProfile.rumpun_ilmu || nextTpl.Rumpun_Ilmu || 'Umum';
+      nextTpl.Gaya_Sitasi = (demoProfile.aturan_sitasi || {}).gaya || nextTpl.Gaya_Sitasi || 'APA 7th';
+      nextTpl.Font = demoFormat.font || nextTpl.Font || 'Times New Roman';
+      nextTpl.Ukuran_Font = demoFormat.ukuran_font_pt || nextTpl.Ukuran_Font || 12;
+      nextTpl.Spasi = demoFormat.spasi || nextTpl.Spasi || 1.5;
+      if (nextTpl.Aktif === 'Ya') setDemoTplStatus(nextTpl, true);
+      if (existing) Object.assign(existing, nextTpl);
+      else demoTpls.unshift(nextTpl);
+      return wrapSesudah({ success: true, data: nextTpl, message: 'Template disimpan (Demo).' });
+    }
+    function setDemoTplStatus(template, active) {
+      if (active) demoTpls.forEach(function (row) {
+        if (row.ID_Template !== template.ID_Template && tplKind(row) === tplKind(template) && tplOwner(row) === tplOwner(template)) row.Aktif = 'Tidak';
+      });
+      template.Aktif = active ? 'Ya' : 'Tidak';
+    }
+    if (action === 'tpl.status' || action === 'tpl.hapus') {
+      var position = demoTpls.findIndex(function (row) { return row.ID_Template === d.id; });
+      if (position < 0) return { success: false, message: 'Template tidak ditemukan.' };
+      if (action === 'tpl.hapus') {
+        demoTpls.splice(position, 1);
+        return wrapSesudah({ success: true, message: 'Template dihapus (Demo).' });
+      }
+      if (d.aktif && !tplKind(demoTpls[position])) return { success: false, message: 'Edit template dan pilih jenis tulisan sebelum mengaktifkan.' };
+      setDemoTplStatus(demoTpls[position], d.aktif);
+      return wrapSesudah({ success: true, message: d.aktif ? 'Template diaktifkan (Demo).' : 'Template dinonaktifkan (Demo).' });
     }
     if (action === 'tpl.ekstrak') {
       var jenisDemo = d.jenisDokumen || 'Skripsi';
@@ -298,7 +361,11 @@
     if (action === 'ref.simpan') { var r = Object.assign({ ID_Ref: 'REF-00' + (demoRefs.length + 1) }, d); STATE.pustaka.push(r); return wrapSesudah({ success: true, data: r, message: 'Referensi disimpan (Demo).' }); }
     if (action === 'ref.auditSitasi') return { success: true, data: { totalSitasiUnik: 2, terverifikasi: ['(Sari et al., 2024)'], sitasiYatimBelumDiPustaka: ['(Pratama & Nugroho, 2023)'], pustakaBelumDisitasi: [] }, message: '1 sitasi yatim terdeteksi (Demo).' };
     if (action === 'ref.formatBib') return { success: true, data: { style: d.style || 'APA 7th', count: demoRefs.length, markdown: demoRefs.map(function (x) { return x.Penulis + ' (' + x.Tahun + '). ' + x.Judul + '. *' + x.Jurnal_Penerbit + '*. https://doi.org/' + x.DOI; }).join('\n\n') } };
-    if (action === 'tpl.audit') return { success: true, data: { laporan: { skor_kepatuhan: 86, ringkasan: 'Format dasar sesuai pedoman Kimia; lengkapi kemurnian reagen & uji ANOVA di Bab 3.', prioritas_perbaikan_top5: ['Tambahkan merek & tipe spektrofotometer UV-Vis', 'Pastikan >=80% referensi 5 tahun terakhir', 'Gunakan gaya sitasi ACS secara konsisten'] } } };
+    if (action === 'tpl.audit') {
+      var activeDemo = activeForKind(demoTpls, d.jenisDokumen);
+      if (!activeDemo) return { success: false, message: 'Belum ada template aktif untuk jenis ini.' };
+      return { success: true, data: { template: { nama: activeDemo.Nama_Template, jenis: d.jenisDokumen }, laporan: { skor_kepatuhan: 86, ringkasan: 'Contoh hasil audit (Mode Demo), bukan penilaian naskah asli.', prioritas_perbaikan_top5: ['Cocokkan bagian wajib dengan pedoman aktif', 'Gunakan gaya sitasi secara konsisten'] } } };
+    }
     if (action === 'lab.analisa') return { success: true, data: { analisa: { audit_kualitas_data: { status: 'Layak Analisis', catatan_kelengkapan: ['Replikasi n=3 lengkap', 'Nol outlier terdeteksi'] }, rekomendasi_analisis: { uji_statistik_disarankan: 'One-Way ANOVA + Tukey HSD', jenis_grafik_disarankan: 'Kurva regresi linier & diagram batang Mean ± SD' }, draf_narasi_bab4_markdown: '### 4.1 Validasi Kurva Kalibrasi\nKurva kalibrasi menunjukkan linearitas sangat baik dengan **R^2 = ' + (d.mathResult && d.mathResult.regresi ? d.mathResult.regresi.rSquared : '0,9984') + '** dan presisi RSD <= 1,43% (Sari et al., 2024). [VERIFIKASI LITERATUR: batas linearitas ICH Q2(R1)].' } } };
     if (action === 'gap.analisa') return { success: true, data: { hasil: { ringkasan_lanskap: 'Studi terdahulu berfokus pada efisiensi degradasi pada pH asam hingga netral dengan perbedaan mekanisme adsorpsi.', celah_penelitian: [{ judul_gap: 'Minimnya pengujian stabilitas siklus ulang (reusability) Fe2O3/SiO2 pada air limbah riil', bukti_dari_pustaka: 'Sari2024 dan Pratama2023 hanya menguji larutan sintetis.', saran_rumusan_masalah: 'Bagaimana stabilitas katalis Fe2O3/SiO2 selama 5 siklus regenerasi pada matriks limbah tekstil nyata?' }] } } };
     if (action === 'sidang.simulasi') return { success: true, data: { evaluasi: { skor_keseluruhan: 88, ringkasan_eksekutif: 'Naskah memiliki alur metodologi kuat dan konsisten.', evaluasi_3_agen: { penguji_metodologi: { skor: 89, kelemahan_kritis: ['Belum mencantumkan kontrol gelap (dark adsorption)'] }, editor_bahasa_jurnal: { skor: 91, kelemahan_kritis: ['Beberapa kalimat masih >38 kata'] }, reviewer_kebaruan: { skor: 84, kelemahan_kritis: ['Pertegas kebaruan dibanding Sari2024'] } }, prediksi_pertanyaan_sidang: [{ penguji: 'Metodologi', tingkat_kesulitan: 'Sulit', pertanyaan: 'Mengapa variasi pH dibatasi 3-9 dan bagaimana pengaruh PZC Fe2O3 terhadap adsorpsi?', panduan_jawaban: 'Jelaskan titik muatan nol (PZC) Fe2O3 sekitar pH 6-7 dan stabilitas struktur metilen biru.' }] } } };
@@ -491,18 +558,27 @@
 
   function renderTemplates() {
     $('cntTpl').textContent = STATE.templates.length;
-    var active = STATE.templates.find(function (t) { return t.Aktif === 'Ya'; });
-    $('activeTplBadge').textContent = active ? ('Template: ' + active.Nama_Template) : 'Template: Bawaan';
-    $('tplListContainer').innerHTML = STATE.templates.length ? STATE.templates.map(function (t) {
-      var jenis = '';
-      try { jenis = (JSON.parse(t.Profil_Aturan_JSON) || {}).jenis_dokumen || ''; } catch (e) { }
-      return '<div class="card" style="padding:10px 12px;background:var(--bg);display:flex;justify-content:space-between;align-items:center;gap:8px">' +
-        '<div><b>' + esc(t.Nama_Template) + '</b> ' + (t.Aktif === 'Ya' ? '<span class="badge b-ok">Aktif</span>' : '') +
-        (jenis ? ' <span class="badge b-blue">' + esc(jenis) + '</span>' : '') +
-        '<div style="font-size:11.5px;color:var(--ink-2)">' + esc(t.Rumpun_Ilmu) + ' · Sitasi ' + esc(t.Gaya_Sitasi) + ' · ' + esc(t.Font) + ' ' + esc(t.Ukuran_Font) + 'pt · Spasi ' + esc(t.Spasi) + '</div></div>' +
-        '<div class="row">' + (t.Aktif !== 'Ya' ? '<button class="btn sm primary" data-acttpl="' + esc(t.ID_Template) + '">Aktifkan</button>' : '') +
-        '<button class="btn sm danger" data-deltpl="' + esc(t.ID_Template) + '">Hapus</button></div></div>';
-    }).join('') : '<p style="color:var(--muted);font-size:12.5px">Belum ada template tersimpan.</p>';
+    renderWorkspaceTemplate();
+    renderAuditTarget();
+    var owner = tplOwner({ Pemilik_Email: STATE.me && STATE.me.email });
+    $('tplListContainer').innerHTML = TEMPLATE_TYPES.concat(['']).map(function (kind) {
+      var rows = STATE.templates.filter(function (row) { return tplKind(row) === kind; });
+      if (!kind && !rows.length) return '';
+      var selected = activeForKind(STATE.templates, kind);
+      return '<section class="tpl-group"><h3>' + (kind || 'Belum Ditentukan') + '</h3>' + (rows.length ? rows.map(function (row) {
+        var id = esc(row.ID_Template), active = row.Aktif === 'Ya', shared = tplOwner(row) === 'tim';
+        var canManage = API.isDemoMode() || isAdminUser() || (!shared && tplOwner(row) === owner);
+        var status = active ? (shared && selected !== row ? 'Bawaan tim' : 'Aktif') : 'Nonaktif';
+        var ownerLabel = shared ? 'Tim' : (tplOwner(row) === owner ? 'Milik saya' : row.Pemilik_Email);
+        return '<div class="card tpl-row"><div><b>' + esc(row.Nama_Template) + '</b> <span class="badge ' +
+          (active ? 'b-ok' : '') + '">' + status + '</span><div class="writing-note">' + esc(ownerLabel) +
+          ' · Sitasi ' + esc(row.Gaya_Sitasi) + ' · ' + esc(row.Font) + ' ' + esc(row.Ukuran_Font) + ' pt</div></div>' +
+          (canManage ? '<div class="row">' + (kind || active ? '<button class="btn sm ' + (active ? '' : 'primary') +
+            '" type="button" data-tpl-status="' + id + '" data-active="' + (!active) + '">' + (active ? 'Nonaktifkan' : 'Aktifkan') + '</button>' : '') +
+            '<button class="btn sm" type="button" data-edittpl="' + id + '">Edit</button>' +
+            '<button class="btn sm danger" type="button" data-deltpl="' + id + '">Hapus</button></div>' : '') + '</div>';
+      }).join('') : '<p class="writing-note">Belum ada template.</p>') + '</section>';
+    }).join('');
   }
 
   function renderLabSaved() {
@@ -659,7 +735,9 @@
     navigate: navigate, switchSbTab: switchSbTab, hydrate: hydrate, showOutput: showOutput,
     renderRefs: renderRefs, renderTemplates: renderTemplates, renderBimbingan: renderBimbingan,
     renderHistory: renderHistory, refreshBootstrap: refreshBootstrap, writeSync: writeSync,
-    initTheme: initTheme, ROUTE_PREFETCH: ROUTE_PREFETCH, updatePerfBadge: updatePerfBadge
+    initTheme: initTheme, ROUTE_PREFETCH: ROUTE_PREFETCH, updatePerfBadge: updatePerfBadge,
+    activeForKind: activeForKind, workspaceTemplate: workspaceTemplate, renderWorkspaceTemplate: renderWorkspaceTemplate,
+    renderAuditTarget: renderAuditTarget, tplProfile: tplProfile, tplKind: tplKind
   };
 })();
 
@@ -802,6 +880,7 @@
     API.setDemoMode(false);
     STATE.me = null;
     STATE.demoRole = 'MEMBER';
+    STATE.demoTemplatesInitialized = false;
     if (writingWorkspace) writingWorkspace.reset();
     ['tplJenis', 'tplSaveName', 'tplSaveJson'].forEach(function (id) { $(id).value = ''; });
     if (A.resetGuidelineImport) A.resetGuidelineImport();
@@ -905,17 +984,10 @@
     // 2. Pustaka: contoh DOI siap klik Cek DOI
     if ($('inDoiLookup') && !$('inDoiLookup').value) $('inDoiLookup').value = '10.1016/j.ijc.2024.108123';
 
-    // 3. Template: contoh teks pedoman + pratinjau skor kepatuhan 86/100
+    // 3. Template: contoh teks pedoman
     if ($('tplRawText') && !$('tplRawText').value) {
       $('tplRawText').value = 'Pedoman Penulisan Skripsi FMIPA Kimia:\n- Font: Times New Roman 12 pt, spasi 1,5, margin 4-3-4-3 cm.\n- Abstrak Bahasa Indonesia & Inggris maksimal 250 kata + 3-5 kata kunci.\n- Gaya sitasi ACS, minimal 20 referensi (>=80% terbitan 5 tahun terakhir).';
     }
-    if ($('tplAuditResult') && !$('tplAuditResult').innerHTML) {
-      $('tplAuditResult').innerHTML =
-        '<div class="coach-box" style="margin-top:6px"><div class="row" style="justify-content:space-between"><b>Contoh Audit Kepatuhan Template Aktif</b><span class="badge b-ok mono">86/100</span></div>' +
-        '<p style="font-size:12px;color:var(--ink-2)">Format dasar dan notasi kimia sudah sesuai Pedoman Skripsi Kimia (ACS). Prioritas perbaikan:</p>' +
-        '<ol style="margin:0;padding-left:18px;font-size:12px"><li>Tambahkan merek &amp; tipe spektrofotometer UV-Vis di Bab 3.</li><li>Tambahkan versi Abstract Bahasa Inggris (150–250 kata).</li><li>Lengkapi minimal 15 referensi tambahan terbitan 5 tahun terakhir.</li></ol></div>';
-    }
-
     // 5. Gap, Sidang & SINTA: contoh hasil langsung tampil agar penguji langsung paham alurnya
     if ($('gapTopic') && !$('gapTopic').value) $('gapTopic').value = 'Stabilitas siklus ulang (reusability) katalis Fe2O3/SiO2 pada limbah pewarna tekstil nyata';
     if ($('gapResultBox') && !$('gapResultBox').innerHTML) {
@@ -1162,13 +1234,11 @@
     }).join('');
   }
 
-  function getActiveTemplate() {
-    return STATE.templates.find(function (t) { return t.Aktif === 'Ya'; }) || STATE.templates[0] || null;
-  }
+  $('selDocType').addEventListener('change', A.renderWorkspaceTemplate);
 
   function openDocPreview() {
     if (typeof A.runLabCalcLocal === 'function' && !STATE.lastLabResult) A.runLabCalcLocal();
-    var tpl = getActiveTemplate();
+    var tpl = A.workspaceTemplate();
     var st = (window.DocxExport && DocxExport.parseTemplateStyle) ? DocxExport.parseTemplateStyle(tpl) : {
       font: (tpl && tpl.Font) || 'Times New Roman', fontPt: Number(tpl && tpl.Ukuran_Font) || 12,
       spasi: Number(String((tpl && tpl.Spasi) || '1.5').replace(',', '.')) || 1.5,
@@ -1481,7 +1551,7 @@
       toast('Mode Demo: menampilkan Pratinjau Dokumen siap unduh .DOCX & cetak PDF!', 'ok');
       return;
     }
-    var tpl = getActiveTemplate();
+    var tpl = A.workspaceTemplate();
     A.runBusy(this, async function () {
       var r = await API.call('docs.ekspor', {
         docId: $('wsDocUrl').value.trim(),
@@ -1744,10 +1814,11 @@
   };
 
   /* ==================== TEMPLATE ANALYZER ==================== */
-  var tplRevision = 0;
+  var tplRevision = 0, auditRevision = 0, tplEditing = null;
 
   function invalidateTplReview() {
     tplRevision++;
+    tplEditing = null;
     $('tplExtractStatus').textContent = '';
     $('tplExtractBox').hidden = true;
     $('tplAdvanced').open = false;
@@ -1785,17 +1856,23 @@
   function getTplReviewProfile() {
     var prof = JSON.parse($('tplSaveJson').value);
     if (!prof || typeof prof !== 'object' || Array.isArray(prof)) throw new Error('Profil harus berupa objek.');
-    prof.jenis_dokumen = $('tplJenis').value;
+    prof.jenis_dokumen = $('tplSaveJenis').value;
     return prof;
   }
 
   var guidelineImport = window.GuidelineImport.mount(invalidateTplReview);
-  A.resetGuidelineImport = guidelineImport.reset;
+  A.resetGuidelineImport = function () {
+    guidelineImport.reset();
+    $('tplAuditJenis').value = '';
+    clearTplAudit();
+  };
   $('tplJenis').onchange = invalidateTplReview;
   $('tplSaveJson').onchange = function () {
     try { renderTplReview(getTplReviewProfile()); }
     catch (e) { $('tplRuleReview').textContent = 'Periksa profil aturan: JSON belum valid.'; }
   };
+  $('tplSaveJenis').onchange = $('tplSaveJson').onchange;
+  $('btnCancelTpl').onclick = invalidateTplReview;
 
   $('btnExtractTpl').onclick = function () {
     return A.runBusy(this, async function () {
@@ -1820,51 +1897,109 @@
       var prof = r.data && r.data.profil;
       if (!prof || typeof prof !== 'object' || Array.isArray(prof)) { status.textContent = 'Hasil ekstraksi belum bisa dibaca. Coba bagian teks yang lebih pendek.'; return; }
       prof.jenis_dokumen = jenis;
+      $('tplReviewTitle').textContent = 'Periksa hasil ekstraksi';
       $('tplSaveName').value = prof.nama_template || payload.nama;
+      $('tplSaveJenis').value = jenis;
       $('tplSaveJson').value = JSON.stringify(prof, null, 2);
+      $('btnSaveTplOnly').textContent = 'Simpan Nonaktif';
       renderTplReview(prof);
       $('tplExtractBox').hidden = false;
       status.textContent = 'Aturan siap diperiksa sebelum disimpan.';
     });
   };
 
-  $('btnSaveTpl').onclick = function () {
-    A.runBusy(this, async function () {
+  function saveTpl(button, activate) {
+    return A.runBusy(button, async function () {
       var prof; try { prof = getTplReviewProfile(); } catch (e) { toast('JSON profil tidak valid.', 'bad'); return; }
+      if (!prof.jenis_dokumen) { $('tplSaveJenis').focus(); toast('Pilih jenis tulisan untuk template.', 'warn'); return; }
       var nama = $('tplSaveName').value.trim();
       if (!nama) { $('tplSaveName').focus(); toast('Isi nama template terlebih dahulu.', 'warn'); return; }
-      var r = await A.writeSync('tpl.simpan', {
-        Nama_Template: nama,
-        profil: prof, Aktif: 'Ya'
-      });
+      var current = tplEditing && STATE.templates.find(function (row) { return row.ID_Template === tplEditing; });
+      if (tplEditing && !current) { toast('Template tidak ditemukan. Segarkan daftar dan coba lagi.', 'bad'); return; }
+      prof.nama_template = nama;
+      var payload = Object.assign({}, current, { Nama_Template: nama, profil: prof, Aktif: activate || (current && current.Aktif === 'Ya') ? 'Ya' : 'Tidak' });
+      var r = await A.writeSync('tpl.simpan', payload);
       toast(r.message, r.success ? 'ok' : 'bad');
-      if (r.success) invalidateTplReview();
+      if (r.success) {
+        invalidateTplReview();
+        $('tplAuditJenis').value = prof.jenis_dokumen;
+        clearTplAudit();
+        A.renderAuditTarget();
+      }
     });
+  }
+
+  $('btnSaveTpl').onclick = function () { return saveTpl(this, true); };
+  $('btnSaveTplOnly').onclick = function () { return saveTpl(this, false); };
+
+  function clearTplAudit() {
+    auditRevision++;
+    $('tplAuditResult').innerHTML = '';
+    $('tplAuditStatus').textContent = '';
+  }
+
+  $('tplAuditJenis').onchange = function () {
+    clearTplAudit();
+    A.renderAuditTarget();
   };
 
   $('btnAuditTpl').onclick = function () {
-    A.runBusy(this, async function () {
-      var r = await API.call('tpl.audit', { text: $('docEditor').value });
-      if (!r.success) { toast(r.message, 'bad'); return; }
-      var lap = r.data.laporan || {};
+    return A.runBusy(this, async function () {
+      clearTplAudit();
+      var revision = auditRevision;
+      var status = $('tplAuditStatus'), kind = $('tplAuditJenis').value;
+      var text = $('docEditor').value.trim();
+      if (!kind) { $('tplAuditJenis').focus(); status.textContent = 'Pilih jenis tulisan yang akan diaudit.'; return; }
+      if (!A.activeForKind(STATE.templates, kind)) { status.textContent = 'Aktifkan template untuk ' + kind + ' terlebih dahulu.'; return; }
+      if (!text) { status.textContent = 'Isi naskah di Workspace sebelum menjalankan audit.'; return; }
+      status.textContent = 'Sedang mengaudit naskah...';
+      var r;
+      try { r = await API.call('tpl.audit', { text: text, jenisDokumen: kind }); }
+      catch (err) { if (revision === auditRevision) status.textContent = 'Audit gagal. Periksa koneksi dan coba lagi.'; return; }
+      if (revision !== auditRevision) return;
+      if (!r.success) { status.textContent = r.message || 'Audit belum berhasil.'; return; }
+      var lap = r.data && r.data.laporan, used = r.data && r.data.template;
+      if (!lap || !used) { status.textContent = 'Hasil audit belum bisa dibaca. Coba lagi.'; return; }
+      var priorities = Array.isArray(lap.prioritas_perbaikan_top5) ? lap.prioritas_perbaikan_top5 : [];
+      status.textContent = 'Audit selesai. Naskah dan template tidak diubah.';
       $('tplAuditResult').innerHTML = '<div class="coach-box">' +
-        '<div class="row" style="justify-content:space-between"><b>Skor Kepatuhan Template</b><span class="badge b-ok mono">' + (lap.skor_kepatuhan || 0) + '/100</span></div>' +
+        '<div class="row" style="justify-content:space-between"><b>Skor Kepatuhan Template</b><span class="badge b-ok mono">' + esc(lap.skor_kepatuhan ?? '—') + '/100</span></div>' +
+        '<p class="writing-note">' + esc(used.jenis) + ' · ' + esc(used.nama) + '</p>' +
         '<p style="font-size:12px">' + esc(lap.ringkasan || '') + '</p>' +
-        '<ul style="font-size:12px;margin:0;padding-left:18px">' + (lap.prioritas_perbaikan_top5 || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
+        '<ul style="font-size:12px;margin:0;padding-left:18px">' + priorities.map(function (item) { return '<li>' + esc(item) + '</li>'; }).join('') + '</ul></div>';
     });
   };
 
   $('tplListContainer').onclick = async function (e) {
-    var act = e.target.closest('[data-acttpl]');
-    if (act) {
-      var t = STATE.templates.find(function (x) { return x.ID_Template === act.dataset.acttpl; });
-      if (t) { var r = await A.writeSync('tpl.simpan', Object.assign({}, t, { Aktif: 'Ya', profil: t.Profil_Aturan_JSON })); toast(r.message, r.success ? 'ok' : 'bad'); }
+    var edit = e.target.closest('[data-edittpl]');
+    if (edit) {
+      var row = STATE.templates.find(function (item) { return item.ID_Template === edit.dataset.edittpl; });
+      if (!row) return;
+      invalidateTplReview();
+      tplEditing = row.ID_Template;
+      var profile = A.tplProfile(row);
+      $('tplReviewTitle').textContent = 'Edit template';
+      $('tplSaveName').value = row.Nama_Template;
+      $('tplSaveJenis').value = A.tplKind(row);
+      $('tplSaveJson').value = profile ? JSON.stringify(profile, null, 2) : row.Profil_Aturan_JSON;
+      $('btnSaveTplOnly').textContent = 'Simpan Perubahan';
+      $('tplSaveJson').onchange();
+      $('tplExtractBox').hidden = false;
+      $('tplSaveName').focus();
+      return;
     }
+    var status = e.target.closest('[data-tpl-status]');
     var del = e.target.closest('[data-deltpl]');
-    if (del && confirm('Hapus template ini?')) {
-      var r2 = await A.writeSync('tpl.hapus', { id: del.dataset.deltpl });
-      toast(r2.message, r2.success ? 'ok' : 'bad');
-    }
+    if (!status && (!del || !confirm('Hapus template ini?'))) return;
+    return A.runBusy(status || del, async function () {
+      var id = status ? status.dataset.tplStatus : del.dataset.deltpl;
+      var r = status ? await A.writeSync('tpl.status', { id: id, aktif: status.dataset.active === 'true' }) : await A.writeSync('tpl.hapus', { id: id });
+      toast(r.message, r.success ? 'ok' : 'bad');
+      if (r.success) {
+        if (tplEditing === id) invalidateTplReview();
+        clearTplAudit();
+      }
+    });
   };
 
   /* ==================== SCIENTIFIC & LAB DATA STUDIO ==================== */

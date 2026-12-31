@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=2.7.1-tulisan">
+  <link rel="stylesheet" href="css/style.css?v=2.7.1-template-status">
 </head>
 <body>
 
@@ -212,6 +212,7 @@
               <label for="selDocType">Jenis Karya Ilmiah</label>
               <select class="select" id="selDocType">
                 <option value="Skripsi (S1)">Skripsi (S1)</option>
+                <option value="Laporan Praktikum">Laporan Praktikum</option>
                 <option value="Tesis (S2)">Tesis (S2)</option>
                 <option value="Jurnal Ilmiah">Jurnal Ilmiah</option>
                 <option value="Disertasi (S3)">Disertasi (S3)</option>
@@ -425,24 +426,45 @@
           <button class="btn primary" id="btnExtractTpl" type="button">Ekstrak Aturan Pedoman</button>
           <p class="writing-note" id="tplExtractStatus" role="status"></p>
           <div id="tplExtractBox" hidden style="display:grid;gap:8px;padding-top:10px;border-top:1px solid var(--line)">
-            <h3>Periksa hasil ekstraksi</h3>
+            <h3 id="tplReviewTitle">Periksa hasil ekstraksi</h3>
             <div class="field"><label for="tplSaveName">Nama template</label><input class="input" id="tplSaveName"></div>
+            <div class="field">
+              <label for="tplSaveJenis">Jenis template</label>
+              <select class="select" id="tplSaveJenis">
+                <option value="">Pilih jenis tulisan</option>
+                <option>Laporan Praktikum</option><option>Skripsi</option><option>Artikel Jurnal</option><option>Tesis</option>
+              </select>
+            </div>
             <div class="coach-box" id="tplRuleReview" aria-live="polite"></div>
             <p class="writing-note">Periksa hasilnya dengan pedoman asli. Format yang tidak disebutkan memakai bawaan aplikasi saat ekspor, bukan aturan resmi pedoman.</p>
             <details id="tplAdvanced">
               <summary>Edit aturan lanjutan (JSON)</summary>
               <div class="field"><label for="tplSaveJson">Profil aturan</label><textarea class="textarea mono" id="tplSaveJson" style="min-height:120px"></textarea></div>
             </details>
-            <button class="btn navy" id="btnSaveTpl" type="button">Simpan &amp; Aktifkan Template</button>
+            <div class="row">
+              <button class="btn navy" id="btnSaveTpl" type="button">Simpan &amp; Aktifkan</button>
+              <button class="btn" id="btnSaveTplOnly" type="button">Simpan Nonaktif</button>
+              <button class="btn" id="btnCancelTpl" type="button">Batal</button>
+            </div>
           </div>
         </div>
 
         <div class="card" style="display:grid;gap:12px;align-content:start">
           <div class="card-head">
             <span class="card-title">Daftar Template &amp; Audit Kepatuhan</span>
-            <button class="btn sm primary" id="btnAuditTpl" type="button">Audit Naskah vs Template Aktif</button>
           </div>
+          <p class="writing-note">Aktifkan maksimal satu template milikmu per jenis. Jika belum ada, template aktif tim dipakai bila tersedia.</p>
           <div id="tplListContainer" style="display:grid;gap:8px"></div>
+          <div class="field">
+            <label for="tplAuditJenis">Jenis naskah yang diaudit</label>
+            <select class="select" id="tplAuditJenis">
+              <option value="">Pilih jenis tulisan</option>
+              <option>Laporan Praktikum</option><option>Skripsi</option><option>Artikel Jurnal</option><option>Tesis</option>
+            </select>
+          </div>
+          <p class="writing-note" id="tplAuditTarget">Sumber naskah: editor Workspace.</p>
+          <button class="btn sm primary" id="btnAuditTpl" type="button">Audit Naskah vs Template Aktif</button>
+          <p class="writing-note" id="tplAuditStatus" role="status"></p>
           <div id="tplAuditResult"></div>
         </div>
       </div>
@@ -753,6 +775,6 @@
 <script defer src="js/docx-import.js?v=2.7.1-docx"></script>
 <script defer src="js/writing.js?v=2.7.1-docx"></script>
 <script defer src="js/guideline-import.js?v=2.7.1-guide-files"></script>
-<script defer src="js/app.js?v=2.7.1-guide-extraction"></script>
+<script defer src="js/app.js?v=2.7.1-template-status"></script>
 </body>
 </html>
