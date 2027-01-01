@@ -27,13 +27,6 @@
 
   function markdownRow(cells) { return '| ' + cells.join(' | ') + ' |'; }
 
-  function makeTable(columns, rows) {
-    if (!Number.isInteger(columns) || columns < 1 || columns > MAX_COLUMNS || !Number.isInteger(rows) || rows < 1 || rows > MAX_ROWS) return '';
-    var headers = Array.from({ length: columns }, function (_, index) { return 'Kolom ' + (index + 1); });
-    return [markdownRow(headers), markdownRow(headers.map(function () { return '---'; }))]
-      .concat(Array(rows).fill(markdownRow(headers.map(function () { return ''; })))).join('\n');
-  }
-
   function findTableAt(text, position) {
     var before = text.slice(0, position), lines = text.split('\n');
     var cursorLine = before.split('\n').length - 1;
@@ -47,10 +40,11 @@
     if (!table || table.next !== end) return null;
     var rows = lines.slice(start, end);
     var active = rows[cursorLine - start];
-    var boundaries = (active.slice(0, cursorOffset).match(/\|/g) || []).length;
+    var boundaries = window.DocxExport.markdownTableBars(active).filter(function (bar) { return bar < cursorOffset; }).length;
     return {
       index: start ? lines.slice(0, start).join('\n').length + 1 : 0,
       rows: rows,
+      cells: [table.headers].concat(table.rows),
       width: table.headers.length,
       row: cursorLine - start,
       column: Math.min(table.headers.length - 1, Math.max(0, boundaries - 1))
@@ -58,11 +52,8 @@
   }
 
   function insertTableColumn(line, column, content) {
-    var first = line.indexOf('|'), last = line.lastIndexOf('|');
-    var cells = line.slice(first + 1, last).split('|');
-    var offset = first + 1 + cells.slice(0, column).join('|').length + 1;
-    cells.splice(column, 0, ' ' + content + ' ');
-    return { text: line.slice(0, first + 1) + cells.join('|') + line.slice(last), offset: offset + 1 };
+    var offset = window.DocxExport.markdownTableBars(line)[column];
+    return { text: line.slice(0, offset + 1) + ' ' + content + ' |' + line.slice(offset + 1), offset: offset + 2 };
   }
 
   function blockSpacing(text, before) {
@@ -76,6 +67,10 @@
     var palette = document.getElementById('scienceSymbols');
     var tableForm = document.getElementById('scienceTableForm');
     var tableStatus = document.getElementById('scienceTableStatus');
+    var dialog = document.getElementById('scienceTableDialog');
+    var grid = document.getElementById('scienceTableGrid');
+    var gridStatus = document.getElementById('scienceGridStatus');
+    var activeDraft;
 
     function insert(text, start, end, highlight) {
       editor.setRangeText(text, start, end, 'end');
@@ -100,15 +95,97 @@
 
     category.onchange = renderSymbols;
     renderSymbols();
+
+    function renderGrid() {
+      grid.textContent = '';
+      var table = document.createElement('table');
+      table.className = 'science-md-table';
+      table.style.setProperty('--table-columns', activeDraft.cells[0].length);
+      var body = document.createElement('tbody'), target;
+      activeDraft.cells.forEach(function (line, rowIndex) {
+        var row = document.createElement('tr');
+        line.forEach(function (value, column) {
+          var cell = document.createElement('td'), input = document.createElement('input');
+          input.type = 'text';
+          input.value = value;
+          input.setAttribute('aria-label', 'Baris ' + (rowIndex + 1) + ', kolom ' + (column + 1));
+          input.onfocus = function () { activeDraft.row = rowIndex; activeDraft.column = column; };
+          input.oninput = function () { line[column] = input.value; };
+          if (rowIndex === activeDraft.row && column === activeDraft.column) target = input;
+          cell.appendChild(input);
+          row.appendChild(cell);
+        });
+        body.appendChild(row);
+      });
+      table.appendChild(body);
+      grid.appendChild(table);
+      if (target) target.focus();
+    }
+
+    function openGrid(draft) {
+      activeDraft = draft;
+      gridStatus.textContent = '';
+      dialog.showModal();
+      renderGrid();
+    }
+
     tableForm.onsubmit = function (event) {
       event.preventDefault();
-      var table = makeTable(Number(tableForm.elements.columns.value), Number(tableForm.elements.rows.value));
-      if (!table) return;
+      var columns = Number(tableForm.elements.columns.value), rows = Number(tableForm.elements.rows.value);
+      if (!Number.isInteger(columns) || columns < 1 || columns > MAX_COLUMNS || !Number.isInteger(rows) || rows < 1 || rows > MAX_ROWS + 1) return;
       var position = editor.selectionEnd;
+      var existing = findTableAt(editor.value, position);
+      if (existing) position = existing.index + existing.rows.join('\n').length;
       var prefix = blockSpacing(editor.value.slice(0, position), true);
       var suffix = blockSpacing(editor.value.slice(position), false) || (position === editor.value.length ? '\n\n' : '');
-      insert(prefix + table + suffix, position, position, [prefix.length + 2, prefix.length + 9]);
-      tableStatus.textContent = 'Tabel baru disisipkan.';
+      openGrid({ source: editor.value, start: position, end: position, prefix: prefix, suffix: suffix, row: 0, column: 0,
+        cells: Array.from({ length: rows }, function () { return Array(columns).fill(''); }), separators: Array(columns).fill('---') });
+    };
+
+    document.getElementById('scienceEditTable').onclick = function () {
+      var table = findTableAt(editor.value, editor.selectionStart);
+      if (!table) { tableStatus.textContent = 'Letakkan kursor di tabel yang ingin diedit.'; return; }
+      openGrid({ source: editor.value, start: table.index, end: table.index + table.rows.join('\n').length,
+        prefix: '', suffix: '', cells: table.cells, separators: table.rows[1].trim().slice(1, -1).split('|').map(function (cell) { return cell.trim(); }),
+        row: Math.max(0, table.row - 1), column: table.column });
+    };
+
+    function expandGrid(addColumn) {
+      var width = activeDraft.cells[0].length;
+      if (addColumn ? width >= MAX_COLUMNS : activeDraft.cells.length >= MAX_ROWS + 1) {
+        gridStatus.textContent = addColumn ? 'Maksimal 8 kolom.' : 'Maksimal 21 baris.';
+        return;
+      }
+      if (addColumn) {
+        activeDraft.column++;
+        activeDraft.cells.forEach(function (line) { line.splice(activeDraft.column, 0, ''); });
+        activeDraft.separators.splice(activeDraft.column, 0, '---');
+      } else {
+        activeDraft.row++;
+        activeDraft.cells.splice(activeDraft.row, 0, Array(width).fill(''));
+      }
+      renderGrid();
+      gridStatus.textContent = addColumn ? 'Kolom ditambahkan.' : 'Baris ditambahkan.';
+    }
+
+    document.getElementById('scienceGridAddRow').onclick = function () { expandGrid(false); };
+    document.getElementById('scienceGridAddColumn').onclick = function () { expandGrid(true); };
+    document.getElementById('scienceGridCancel').onclick = function () { dialog.close(); };
+    document.getElementById('scienceGridForm').onsubmit = function (event) {
+      event.preventDefault();
+      if (!activeDraft || editor.value !== activeDraft.source) {
+        gridStatus.textContent = 'Naskah berubah. Tutup dan buka kembali editor tabel.';
+        return;
+      }
+      var draft = activeDraft;
+      var lines = draft.cells.map(function (line) {
+        return markdownRow(line.map(function (cell) { return cell.replace(/[\\|]/g, '\\$&'); }));
+      });
+      lines.splice(1, 0, markdownRow(draft.separators));
+      dialog.close();
+      var position = draft.prefix.length + 2;
+      insert(draft.prefix + lines.join('\n') + draft.suffix, draft.start, draft.end, [position, position]);
+      tableStatus.textContent = 'Tabel disimpan ke naskah.';
     };
 
     function expandTable(addColumn) {

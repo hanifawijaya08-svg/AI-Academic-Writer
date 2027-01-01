@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=2.7.1-table-layout">
+  <link rel="stylesheet" href="css/style.css?v=2.7.1-table-grid">
 </head>
 <body>
 
@@ -166,14 +166,15 @@
               <div class="science-tool-content">
                 <form class="science-table-form" id="scienceTableForm">
                   <label for="scienceTableColumns">Kolom <input class="input" id="scienceTableColumns" name="columns" type="number" min="1" max="8" value="3" required></label>
-                  <label for="scienceTableRows">Baris isi <input class="input" id="scienceTableRows" name="rows" type="number" min="1" max="20" value="2" required></label>
-                  <button class="btn primary" type="submit">Sisipkan</button>
+                  <label for="scienceTableRows">Jumlah baris <input class="input" id="scienceTableRows" name="rows" type="number" min="1" max="21" value="2" required></label>
+                  <button class="btn primary" type="submit">Buat Tabel</button>
                 </form>
                 <div class="science-table-actions" role="group" aria-label="Ubah ukuran tabel" aria-describedby="scienceTableHint">
+                  <button class="btn" id="scienceEditTable" type="button">Edit Tabel</button>
                   <button class="btn" id="scienceAddTableRow" type="button">Tambah Baris di Bawah</button>
                   <button class="btn" id="scienceAddTableColumn" type="button">Tambah Kolom di Kanan</button>
                 </div>
-                <p class="writing-note" id="scienceTableHint">Isi teks di antara tanda |. Untuk menambah baris atau kolom, letakkan kursor di sel yang dituju.</p>
+                <p class="writing-note" id="scienceTableHint">Isi sel langsung saat membuat tabel. Untuk membuka tabel lama, letakkan kursor di tabel pada naskah, lalu pilih Edit Tabel.</p>
                 <p class="writing-note" id="scienceTableStatus" role="status"></p>
               </div>
             </details>
@@ -797,15 +798,30 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+<dialog id="scienceTableDialog" class="science-grid-dialog" aria-labelledby="scienceTableTitle">
+  <h2 id="scienceTableTitle">Editor Tabel</h2>
+  <p class="writing-note">Klik sel untuk mengisinya. Baris pertama dapat digunakan sebagai judul kolom.</p>
+  <div class="paper-tbl-wrap" id="scienceTableGrid" tabindex="0" role="region" aria-label="Sel tabel"></div>
+  <div class="science-table-actions">
+    <button class="btn" id="scienceGridAddRow" type="button">Tambah Baris di Bawah</button>
+    <button class="btn" id="scienceGridAddColumn" type="button">Tambah Kolom di Kanan</button>
+  </div>
+  <p class="writing-note" id="scienceGridStatus" role="status"></p>
+  <form id="scienceGridForm" class="science-table-actions">
+    <button class="btn" id="scienceGridCancel" type="button">Batal</button>
+    <button class="btn primary" type="submit">Simpan Tabel</button>
+  </form>
+</dialog>
+
 <script defer src="js/config.js?v=2.7.1-turbo2"></script>
 <script defer src="js/api.js?v=2.7.1-turbo2"></script>
 <script defer src="js/math-lab.js?v=2.7.1-turbo2"></script>
 <script defer src="js/ai-setup.js?v=2.7.1-turbo2"></script>
-<script defer src="js/docx-export.js?v=2.7.1-scientific-editor"></script>
+<script defer src="js/docx-export.js?v=2.7.1-table-grid"></script>
 <script defer src="js/docx-import.js?v=2.7.1-docx"></script>
 <script defer src="js/writing.js?v=2.7.1-docx"></script>
 <script defer src="js/guideline-import.js?v=2.7.1-guide-files"></script>
-<script defer src="js/scientific-editor.js?v=2.7.1-table-layout"></script>
+<script defer src="js/scientific-editor.js?v=2.7.1-table-grid"></script>
 <script defer src="js/app.js?v=2.7.1-table-layout"></script>
 </body>
 </html>

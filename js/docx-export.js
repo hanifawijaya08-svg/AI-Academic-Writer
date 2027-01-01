@@ -206,10 +206,16 @@
     return '<w:p>' + (ppr.length ? '<w:pPr>' + ppr.join('') + '</w:pPr>' : '') + runs + '</w:p>';
   }
 
+  function markdownTableBars(line) {
+    return Array.from(line.matchAll(/\\[\\|]|\|/g)).filter(function (match) { return match[0] === '|'; })
+      .map(function (match) { return match.index; });
+  }
+
   function markdownTableCells(line) {
     var text = (line || '').trim();
-    if (!/^\|.+\|$/.test(text)) return null;
-    return text.slice(1, -1).split('|').map(function (cell) { return cell.trim(); });
+    var bars = markdownTableBars(text);
+    if (bars.length < 2 || bars[0] !== 0 || bars[bars.length - 1] !== text.length - 1) return null;
+    return bars.slice(1).map(function (end, index) { return text.slice(bars[index] + 1, end).trim().replace(/\\([\\|])/g, '$1'); });
   }
 
   function isTableSeparator(cells, width) {
@@ -236,7 +242,7 @@
       if (!t) continue;
       var table = readMarkdownTable(lines, index);
       if (table) {
-        bodyParts.push(makeTableXml(table.headers, table.rows, st));
+        bodyParts.push(makeTableXml(table.headers, table.rows, st, true));
         index = table.next - 1;
         continue;
       }
@@ -255,12 +261,14 @@
     }
   }
 
-  function makeTableXml(headers, rows, st) {
+  function makeTableXml(headers, rows, st, plainGrid) {
     var colCount = headers.length;
     var tblW = Math.max(1440, 11906 - Math.round((st.margin.left + st.margin.right) * 567));
     var colW = Math.floor(tblW / Math.max(1, colCount));
     var grid = headers.map(function () { return '<w:gridCol w:w="' + colW + '"/>'; }).join('');
-    var borders =
+    var borders = plainGrid ? '<w:tblBorders>' + ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(function (side) {
+      return '<w:' + side + ' w:val="single" w:sz="4" w:color="000000"/>';
+    }).join('') + '</w:tblBorders>' :
       '<w:tblBorders>' +
         '<w:top w:val="single" w:sz="6" w:space="0" w:color="1E3A5F"/>' +
         '<w:bottom w:val="single" w:sz="6" w:space="0" w:color="1E3A5F"/>' +
@@ -273,11 +281,11 @@
         '<w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/>' +
       '</w:tblCellMar>';
     var headRow = '<w:tr><w:trPr><w:tblHeader/></w:trPr>' + headers.map(function (h) {
-      return '<w:tc><w:tcPr><w:tcW w:w="' + colW + '" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="1E3A5F"/></w:tcPr>' +
-        makePara(h, { bold: true, color: 'FFFFFF', sz: Math.max(18, st.sz - 2), spaceAfter: 0, lineTwip: 240 }) + '</w:tc>';
+      return '<w:tc><w:tcPr><w:tcW w:w="' + colW + '" w:type="dxa"/>' + (plainGrid ? '' : '<w:shd w:val="clear" w:color="auto" w:fill="1E3A5F"/>') + '</w:tcPr>' +
+        makePara(h, { bold: !plainGrid, color: plainGrid ? '' : 'FFFFFF', sz: Math.max(18, st.sz - 2), spaceAfter: 0, lineTwip: 240 }) + '</w:tc>';
     }).join('') + '</w:tr>';
     var bodyRows = rows.map(function (r, idx) {
-      var fill = idx % 2 === 1 ? 'F8FAFC' : 'FFFFFF';
+      var fill = !plainGrid && idx % 2 === 1 ? 'F8FAFC' : 'FFFFFF';
       return '<w:tr>' + r.map(function (c) {
         return '<w:tc><w:tcPr><w:tcW w:w="' + colW + '" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="' + fill + '"/></w:tcPr>' +
           makePara(String(c == null ? '-' : c), { sz: Math.max(18, st.sz - 2), spaceAfter: 0, lineTwip: 240 }) + '</w:tc>';
@@ -509,6 +517,7 @@
     parseMarginCm: parseMarginCm,
     parseTemplateStyle: parseTemplateStyle,
     readMarkdownTable: readMarkdownTable,
+    markdownTableBars: markdownTableBars,
     buildDocxBytes: buildDocxBytes,
     svgToPngBytes: svgToPngBytes,
     downloadDocx: downloadDocx
